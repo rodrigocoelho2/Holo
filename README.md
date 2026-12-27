@@ -44,7 +44,12 @@
 
 **Watching products**
 
-- Each **watched product** (task) can be one product (30th ETB) or a **whole set** (Chaos Rising): the search text, the words it must have and must not have (with `a|b` alternatives and `op*` prefixes), the **product types** you want (ETB, Booster Bundle, Display…; none = all), the **language** (English or Japanese), the stores and the **game** (Pokémon, One Piece, Riftbound, Cyberpunk, Lorcana, Magic or other).
+- Each **watched product** (task) says what the product is: the **game** (Pokémon, One Piece, Riftbound, Cyberpunk, Lorcana, Magic or other), the **sets** (none = any), the **product types** (ETB, Booster Bundle, Display…; none = all) and the **language** (English or Japanese), plus the stores. Extra words it must have or must not have (with `a|b` alternatives and `op*` prefixes) are optional.
+- The bot reads every title as **game + set + type + language**, however the store writes it: codes ("ME05"), abbreviations, Spanish set names ("Oscuridad Absoluta" = Pitch Black) and titles cut short. Accessories, single cards, other games and other languages stay out.
+- Every result says **why it shows** or **why it is hidden**. **Not this** and **This is right** teach the bot; everything taught is listed and can be undone.
+- What it isn't sure about (a Spanish set name with no language, a lot, a damaged box, an absurd price) waits in **You decide**, without an alert.
+- It **learns new sets by itself** when two or more stores sell boxes and bundles of a set it doesn't know.
+- Stores, settings, pausing and testing stores are for the **admin** account only.
 - **Price rule:** **MSRP + a margin** (each type compared with its own MSRP: a booster with a booster's MSRP, a display with a display's) or a **fixed maximum price**.
 - **The right game:** a generic product (booster box, booster, deck…) only counts if the title names the game ("Pokémon",
   "PKM", "One Piece"…) or one of its known sets, so a Flesh & Blood or Naruto display never shows up as Pokémon.
@@ -436,14 +441,14 @@ How it works:
 
 ## Alerts, price drops and history
 
-- **In stock:** a product that passes the task (words, language, stock and maximum price) alerts once. It doesn't
+- **In stock:** a product that passes the task (what it is, language, stock and maximum price) alerts once. It doesn't
   alert again while it stays in stock, unless the price drops.
 - **Price drop:** a product already announced alerts again when the price drops at least 1% and €0.50 below the
   last announced price (e.g. €130 → €115). If the price goes up and comes back to the same value, it doesn't alert again.
   The message shows the old price: "🔻 €115.00 (was €130.00)".
 - **Pre-order:** marked when the title says so ("Pre-order", "Pré-venda", "Reserva", "Preventa"…) or when Amazon
   (`PREORDER`) or the Awin feed (`stock_status`) says so. It shows in the alert and on the dashboard.
-- **Price history** (`data/price-history.json`): for every product a task recognises (right words and language,
+- **Price history** (`data/price-history.json`): for every product a task recognises (right product and language,
   whether or not it's in stock or above the price), it saves a point whenever the price or stock changes. Up to 500
   changes per product, and products not seen for 180 days are deleted. The same product in several tasks counts as one
   (store + URL). On each product's page, the chart icon next to the price opens the history and "min" shows the lowest

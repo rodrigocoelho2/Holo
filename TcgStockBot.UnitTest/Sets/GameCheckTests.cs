@@ -1,3 +1,4 @@
+using TcgStockBot.UnitTest.Identity;
 using TcgStockBot.Library.Enums;
 using TcgStockBot.Library.Text;
 using TcgStockBot.WebApi.Features.Sets.Repositories;
@@ -50,22 +51,22 @@ public sealed class GameCheckTests
     [InlineData("Sorcery TCG: Contested Realm - Arthurian Legends Booster Display (24 packs) - EN")]
     [InlineData("Radiance Booster Display (24 packs) - EN")]
     public void OtherGames_AreNotPokemon(string title) =>
-        Assert.Equal(MatchOutcome.OtherGame, StockTaskMatcher.Evaluate(PokemonDisplay, Listing(title), UnmarkedLanguagePolicy.English, null, Sets));
+        Assert.Equal(MatchOutcome.OtherGame, Matching.Evaluate(PokemonDisplay, Listing(title), UnmarkedLanguagePolicy.English, null, Sets));
 
     [Theory]
     [InlineData("Perfect Order Booster Box")]
     [InlineData("Pokémon Booster Display (36)")]
     [InlineData("PKM ME04 Booster Display")]
     public void TheGameOrASet_Passes(string title) =>
-        Assert.Equal(MatchOutcome.Match, StockTaskMatcher.Evaluate(PokemonDisplay, Listing(title), UnmarkedLanguagePolicy.English, null, Sets));
+        Assert.Equal(MatchOutcome.Match, Matching.Evaluate(PokemonDisplay, Listing(title), UnmarkedLanguagePolicy.English, null, Sets));
 
     [Fact]
     public void PokemonOnlyKinds_NeedNoGameName() =>
-        Assert.Equal(MatchOutcome.Match, StockTaskMatcher.Evaluate(PokemonEtb, Listing("Delta Reign Elite Trainer Box"), UnmarkedLanguagePolicy.English, null, Sets));
+        Assert.Equal(MatchOutcome.Match, Matching.Evaluate(PokemonEtb, Listing("Delta Reign Elite Trainer Box"), UnmarkedLanguagePolicy.English, null, Sets));
 
     [Fact]
-    public void WithoutSets_ThereIsNoGameCheck() =>
-        Assert.Equal(MatchOutcome.Match, StockTaskMatcher.Evaluate(PokemonDisplay, Listing("Flesh & Blood Booster Display"), UnmarkedLanguagePolicy.English));
+    public void WithoutSets_ATitleThatNamesAnotherGameIsStillLeftOut() =>
+        Assert.Equal(MatchOutcome.OtherGame, Matching.Evaluate(PokemonDisplay, Listing("Flesh & Blood Booster Display"), UnmarkedLanguagePolicy.English));
 
     [Theory]
     [InlineData("One Piece Card Game - Starter Deck - ST34 [EN]", "st34", "ST-34")]
@@ -87,17 +88,17 @@ public sealed class GameCheckTests
     [InlineData("MTG Lorwyn Eclipsed Play Booster Display")]
     [InlineData("Secrets of Strixhaven Play Booster Display")]
     public void Magic_TheGameOrASet_Passes(string title) =>
-        Assert.Equal(MatchOutcome.Match, StockTaskMatcher.Evaluate(MagicDisplay, Listing(title), UnmarkedLanguagePolicy.English, null, Sets));
+        Assert.Equal(MatchOutcome.Match, Matching.Evaluate(MagicDisplay, Listing(title), UnmarkedLanguagePolicy.English, null, Sets));
 
     [Theory]
     [InlineData("Perfect Order Booster Box")]
     [InlineData("One Piece OP-15 Booster Box")]
     public void Magic_OtherGamesAreNotMagic(string title) =>
-        Assert.Equal(MatchOutcome.OtherGame, StockTaskMatcher.Evaluate(MagicDisplay, Listing(title), UnmarkedLanguagePolicy.English, null, Sets));
+        Assert.Equal(MatchOutcome.OtherGame, Matching.Evaluate(MagicDisplay, Listing(title), UnmarkedLanguagePolicy.English, null, Sets));
 
     [Fact]
     public void Magic_IsNotPokemon() =>
-        Assert.Equal(MatchOutcome.OtherGame, StockTaskMatcher.Evaluate(PokemonDisplay, Listing("Magic: The Gathering - The Hobbit Play Booster Box"), UnmarkedLanguagePolicy.English, null, Sets));
+        Assert.Equal(MatchOutcome.OtherGame, Matching.Evaluate(PokemonDisplay, Listing("Magic: The Gathering - The Hobbit Play Booster Box"), UnmarkedLanguagePolicy.English, null, Sets));
 
     [Theory]
     [InlineData("Magic: The Gathering - The Hobbit Play Booster Box", "mtg-hob")]

@@ -86,7 +86,7 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
     {
         var judgement = Judge(task, listing.StoreName, listing.Title, listing.Url.AbsoluteUri, listing.Price);
         var identity = judgement.Identity;
-        var price = StockTaskMatcher.PriceFor(task, identity.Kind, listing.Title, msrp);
+        var price = StockTaskRules.PriceFor(task, identity.Kind, listing.Title, msrp);
         MatchVerdict Verdict(MatchOutcome outcome) => new(outcome, identity, price, judgement.Reasons, judgement.Lesson);
 
         if (judgement.Hidden is { } hidden)
@@ -100,7 +100,7 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
             return Verdict(MatchOutcome.LanguageUnknown);
         }
 
-        return Verdict(StockTaskMatcher.PriceOutcome(listing, price.Limit, noLanguage && unmarkedLanguage == UnmarkedLanguagePolicy.Confirm));
+        return Verdict(StockTaskRules.PriceOutcome(listing, price.Limit, noLanguage && unmarkedLanguage == UnmarkedLanguagePolicy.Confirm));
     }
 
     /// <summary>
@@ -156,7 +156,7 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
 
             if (identity.Game is { } game)
             {
-                return (MatchOutcome.OtherGame, new MatchReason(MatchReasonCode.OtherGame, StockTaskMatcher.GameWords(game)));
+                return (MatchOutcome.OtherGame, new MatchReason(MatchReasonCode.OtherGame, StockTaskRules.GameWords(game)));
             }
 
             if (sets.HasSets(task.Game))
@@ -181,7 +181,7 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
         }
 
         var words = string.Join(' ', TextNormalizer.Words(title));
-        if (task.ExcludedKeywords.FirstOrDefault(keyword => !CoveredWords.Contains(TextNormalizer.Normalize(keyword.Trim())) && StockTaskMatcher.ContainsPhrase(words, keyword)) is { } excluded)
+        if (task.ExcludedKeywords.FirstOrDefault(keyword => !CoveredWords.Contains(TextNormalizer.Normalize(keyword.Trim())) && StockTaskRules.ContainsPhrase(words, keyword)) is { } excluded)
         {
             return (MatchOutcome.ExcludedKeyword, new MatchReason(MatchReasonCode.ExcludedWord, excluded));
         }
@@ -254,7 +254,7 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
         var proofs = new List<MatchReason>();
         if (identity.Game is { } game)
         {
-            proofs.Add(new MatchReason(MatchReasonCode.Game, identity.Proof == GameProof.Named ? StockTaskMatcher.GameWords(game) : identity.ProofWords, identity.Proof));
+            proofs.Add(new MatchReason(MatchReasonCode.Game, identity.Proof == GameProof.Named ? StockTaskRules.GameWords(game) : identity.ProofWords, identity.Proof));
         }
 
         if (identity.Set is { } set)
@@ -281,7 +281,7 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
     private bool HasKeyword(StockTask task, string keyword, ProductIdentity identity, string title)
     {
         var words = $"{string.Join(' ', TextNormalizer.Words(title))} {string.Join(' ', TextNormalizer.Words(identity.FullName))}";
-        if (StockTaskMatcher.ContainsPhrase(words, keyword))
+        if (StockTaskRules.ContainsPhrase(words, keyword))
         {
             return true;
         }
@@ -295,7 +295,7 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
     private string KindOf(string words) => _kindOfWords.GetOrAdd(words, text => sets.Identifier.Identify(text).Kind.Code);
 
     private static bool NamesGame(TcgGame game, string words) =>
-        StockTaskMatcher.GameNames(game).Contains(string.Join(' ', TextNormalizer.Words(words)));
+        StockTaskRules.GameNames(game).Contains(string.Join(' ', TextNormalizer.Words(words)));
 
     private static bool NamesAGame(string keyword) => keyword.Split('|').All(static alternative => Enum.GetValues<TcgGame>().Any(game => NamesGame(game, alternative.Trim().TrimEnd('*'))));
 }

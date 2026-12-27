@@ -2,7 +2,6 @@ using TcgStockBot.Library.Enums;
 using TcgStockBot.Library.Text;
 using TcgStockBot.WebApi.Features.Msrps.Models.Entities;
 using TcgStockBot.WebApi.Features.Msrps.Services;
-using TcgStockBot.WebApi.Features.Sets.Services;
 using TcgStockBot.WebApi.Features.StockTasks.Models.Entities;
 using TcgStockBot.WebApi.Features.Stores.Services.Adapters;
 
@@ -18,31 +17,11 @@ namespace TcgStockBot.WebApi.Features.StockTasks.Services;
 internal sealed record PriceCheck(ProductKind Kind, MsrpEntry? Msrp, decimal? Limit);
 
 /// <summary>
-/// Decides whether a store listing is the product a task asks for: keywords, game, product kind, the task's language
-/// (English or Japanese), in stock and at or below the price limit.
+/// The parts of a task that are plain rules: its words, its price limit and how its game is written. What the product is
+/// and whether the task wants it is decided by <see cref="ProductMatcher"/>.
 /// </summary>
-internal static class StockTaskMatcher
+internal static class StockTaskRules
 {
-    /// <summary>
-    /// Pokémon product kinds no other game sells (Elite Trainer Box, Booster Bundle, UPC…): their titles need not name
-    /// the game or the set. Booster boxes, boosters, decks and the rest must.
-    /// </summary>
-    private static readonly HashSet<string> PokemonOnlyKinds = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "etb", "pokemon-center-etb", "etb-booster-box-combo", "booster-bundle", "ultra-premium", "super-premium", "build-battle",
-        "checklane-blister", "ex-box", "binder-collection", "poster-collection", "premium-collection", "mini-tin",
-    };
-
-    /// <summary>
-    /// The product kind, MSRP and price limit of one title for one task.
-    /// </summary>
-    /// <param name="task">The task.</param>
-    /// <param name="title">The listing title.</param>
-    /// <param name="msrp">The MSRP table.</param>
-    /// <returns>The price check.</returns>
-    public static PriceCheck PriceFor(StockTask task, string title, MsrpLookup? msrp) =>
-        PriceFor(task, ProductKindClassifier.Classify(title), title, msrp);
-
     /// <summary>
     /// The MSRP and price limit of a product whose kind is known.
     /// </summary>
@@ -72,68 +51,6 @@ internal static class StockTaskMatcher
         TcgGame.Cyberpunk => "Cyberpunk",
         _ => string.Empty,
     };
-
-    /// <summary>
-    /// Evaluates one listing against one task.
-    /// </summary>
-    /// <param name="task">The task.</param>
-    /// <param name="listing">The listing as the store returned it.</param>
-    /// <param name="unmarkedLanguage">The store's policy for titles without a language marker.</param>
-    /// <param name="msrp">The MSRP table (for <see cref="PriceRule.Msrp"/>); null = none.</param>
-    /// <param name="sets">The known sets, for the game check; null = no game check.</param>
-    /// <returns>The outcome; <see cref="MatchOutcomeExtensions.IsMatch"/> tells whether it alerts.</returns>
-    public static MatchOutcome Evaluate(StockTask task, StoreListing listing, UnmarkedLanguagePolicy unmarkedLanguage, MsrpLookup? msrp = null, SetLookup? sets = null)
-    {
-        var normalizedTitle = string.Join(' ', TextNormalizer.Words(listing.Title));
-
-        if (!task.RequiredKeywords.All(keyword => ContainsPhrase(normalizedTitle, keyword)))
-        {
-            return MatchOutcome.MissingKeyword;
-        }
-
-        if (task.ExcludedKeywords.Any(keyword => ContainsPhrase(normalizedTitle, keyword)))
-        {
-            return MatchOutcome.ExcludedKeyword;
-        }
-
-        var price = PriceFor(task, listing.Title, msrp);
-        if (sets is not null && !NamesGame(task, normalizedTitle, listing.Title, price.Kind, sets))
-        {
-            return MatchOutcome.OtherGame;
-        }
-
-        if (task.Kinds.Count > 0 && !task.Kinds.Contains(price.Kind.Code, StringComparer.OrdinalIgnoreCase))
-        {
-            return MatchOutcome.OtherKind;
-        }
-
-        var language = LanguageClassifier.Classify(listing.Title);
-        var languageToConfirm = false;
-
-        if (task.Language == TaskLanguage.Japanese)
-        {
-            // Stores always mark the Japanese print run, so an unmarked title is not Japanese.
-            if (language != ProductLanguage.Japanese)
-            {
-                return MatchOutcome.NotJapanese;
-            }
-        }
-        else
-        {
-            if (language is ProductLanguage.NonEnglish or ProductLanguage.Japanese)
-            {
-                return MatchOutcome.NotEnglish;
-            }
-
-            languageToConfirm = language == ProductLanguage.Unknown;
-            if (languageToConfirm && unmarkedLanguage == UnmarkedLanguagePolicy.Unknown)
-            {
-                return MatchOutcome.LanguageUnknown;
-            }
-        }
-
-        return PriceOutcome(listing, price.Limit, languageToConfirm && unmarkedLanguage == UnmarkedLanguagePolicy.Confirm);
-    }
 
     /// <summary>
     /// The outcome of the right product: its stock, its price and the task's limit.
@@ -166,21 +83,6 @@ internal static class StockTaskMatcher
         }
 
         return confirmLanguage ? MatchOutcome.MatchLanguageToConfirm : MatchOutcome.Match;
-    }
-
-    /// <summary>
-    /// Whether a title is of the task's game: it names the game ("Pokémon", "PKM", "One Piece"…) or one of its known
-    /// sets, or it is a kind only that game sells. Games without known sets always pass.
-    /// </summary>
-    internal static bool NamesGame(StockTask task, string normalizedTitle, string title, ProductKind kind, SetLookup sets)
-    {
-        if (!sets.HasSets(task.Game) || (task.Game == TcgGame.Pokemon && PokemonOnlyKinds.Contains(kind.Code)))
-        {
-            return true;
-        }
-
-        var padded = $" {normalizedTitle} ";
-        return GameNames(task.Game).Any(name => padded.Contains($" {name} ", StringComparison.Ordinal)) || sets.Find(task.Game, title) is not null;
     }
 
     /// <summary>How titles name a game.</summary>

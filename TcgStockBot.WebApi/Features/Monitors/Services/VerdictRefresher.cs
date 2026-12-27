@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using TcgStockBot.WebApi.Features.Monitors.Models.DTOs;
 using TcgStockBot.WebApi.Features.StockTasks.Repositories;
 using TcgStockBot.WebApi.Features.StockTasks.Services;
@@ -26,22 +25,15 @@ internal interface IVerdictRefresher
 /// <param name="stockTaskRepository">Tasks.</param>
 /// <param name="storeRepository">Stores.</param>
 /// <param name="matcherFactory">Builds the matcher.</param>
-/// <param name="options">Module options.</param>
 internal sealed class VerdictRefresher(
     BotActivity activity,
     IStockTaskRepository stockTaskRepository,
     IStoreRepository storeRepository,
-    IProductMatcherFactory matcherFactory,
-    IOptions<TcgStockBotOptions> options) : IVerdictRefresher
+    IProductMatcherFactory matcherFactory) : IVerdictRefresher
 {
     /// <inheritdoc />
     public async Task RefreshAsync()
     {
-        if (options.Value.CompareMatchers)
-        {
-            return;
-        }
-
         var tasks = (await stockTaskRepository.ListAsync()).ToDictionary(static task => task.Id, StringComparer.OrdinalIgnoreCase);
         var stores = (await storeRepository.ListAsync()).ToDictionary(static store => store.Name, StringComparer.OrdinalIgnoreCase);
         var matcher = await matcherFactory.CreateAsync();

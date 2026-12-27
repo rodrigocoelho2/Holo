@@ -55,18 +55,21 @@ internal static class ProductVocabulary
     public static readonly (string Language, string[] Words)[] Languages =
     [
         (ProductIdentifier.English, ["en", "eng", "english", "ingles", "inglesa", "inglese"]),
-        (ProductIdentifier.Spanish, ["espanol", "espanola", "espanhol", "castellano", "esp", "es", "lat"]),
+        (ProductIdentifier.Spanish, ["espanol", "espanola", "espanhol", "espanhola", "castellano", "esp", "es", "lat"]),
         ("Portuguese", ["portugues", "portuguesa", "pt"]),
-        ("French", ["frances", "francais", "fr"]),
-        ("German", ["deutsch", "alemao"]),
-        ("Italian", ["italiano"]),
+        ("French", ["frances", "francesa", "francais", "fr"]),
+        ("German", ["deutsch", "alemao", "alema", "de"]),
+        ("Italian", ["italiano", "italiana", "it"]),
         (ProductIdentifier.Japanese, ["japanese", "japones", "japonesa", "japoneses", "jp", "jpn", "jap"]),
-        ("Korean", ["korean", "coreano", "kr", "kor"]),
-        ("Chinese", ["chinese", "chino", "chines", "cn", "ch", "chn", "simplified", "traditional", "tradicional"]),
+        ("Korean", ["korean", "coreano", "coreana", "kr", "kor"]),
+        ("Chinese", ["chinese", "chino", "chines", "chinesa", "cn", "zh", "tw", "ch", "chn", "simplified", "traditional", "tradicional"]),
     ];
 
     /// <summary>The markers that are also ordinary words or bits of names: only trusted in capitals, brackets or at the end.</summary>
-    public static readonly HashSet<string> LanguageCodes = ["en", "es", "fr", "ch", "cn", "kr", "lat", "pt", "esp", "eng", "kor", "jp", "jpn"];
+    public static readonly HashSet<string> LanguageCodes = ["en", "es", "fr", "de", "it", "ch", "cn", "zh", "tw", "kr", "lat", "pt", "esp", "eng", "kor", "jp", "jpn"];
+
+    /// <summary>The codes that can also end a title as a word ("Caja de", "¿Qué es?").</summary>
+    public static readonly HashSet<string> WordLikeCodes = ["es", "de", "it"];
 
     /// <summary>Things sold next to the cards.</summary>
     public static readonly string[] Accessories =

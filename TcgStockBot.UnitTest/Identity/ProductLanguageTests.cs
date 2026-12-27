@@ -1,10 +1,12 @@
 using TcgStockBot.Library.Enums;
-using TcgStockBot.Library.Text;
+using TcgStockBot.Library.Identity;
 
-namespace TcgStockBot.UnitTest.Library;
+namespace TcgStockBot.UnitTest.Identity;
 
-public class LanguageClassifierTests
+public class ProductLanguageTests
 {
+    private static ProductLanguage Classify(string title) => new ProductIdentifier(IdentityCatalog.Empty).Identify(title).Language;
+
     [Theory]
     [InlineData("Pokémon TCG: Elite Trainer Box (EN)")]
     [InlineData("Pokemon Elite Trainer Box [EN] Mega Evolution")]
@@ -13,7 +15,7 @@ public class LanguageClassifierTests
     [InlineData("Pokémon Booster Bundle Inglês")]
     [InlineData("Pokémon Booster Bundle EN")]
     public void Classify_EnglishMarkers_ReturnsEnglish(string title) =>
-        Assert.Equal(ProductLanguage.English, LanguageClassifier.Classify(title));
+        Assert.Equal(ProductLanguage.English, Classify(title));
 
     [Theory]
     [InlineData("Pokémon TCG: Elite Trainer Box (PT)")]
@@ -26,7 +28,7 @@ public class LanguageClassifierTests
     [InlineData("Pokemon Glaceon GX Gift Box (CN)")]
     [InlineData("Riftbound Origins Booster Box (Chinese, Slim)")]
     public void Classify_OtherLanguageMarkers_ReturnsNonEnglish(string title) =>
-        Assert.Equal(ProductLanguage.NonEnglish, LanguageClassifier.Classify(title));
+        Assert.Equal(ProductLanguage.NonEnglish, Classify(title));
 
     [Theory]
     [InlineData("Pokemon Booster Box [JP] Terastal Festival")]
@@ -36,21 +38,20 @@ public class LanguageClassifierTests
     [InlineData("Pokémon Booster Box Japonês")]
     [InlineData("ポケモンカードゲーム 拡張パック テラスタルフェスex")]
     public void Classify_JapaneseMarkers_ReturnsJapanese(string title) =>
-        Assert.Equal(ProductLanguage.Japanese, LanguageClassifier.Classify(title));
+        Assert.Equal(ProductLanguage.Japanese, Classify(title));
 
     [Fact]
-    public void Classify_BothEnglishAndJapaneseMarkers_ReturnsUnknown() =>
-        Assert.Equal(ProductLanguage.Unknown, LanguageClassifier.Classify("Booster Box (EN) (JP)"));
+    public void Classify_EnglishAmongOthers_ReturnsEnglish() =>
+        Assert.Equal(ProductLanguage.English, Classify("Booster Box (EN) (JP)"));
 
     [Theory]
     [InlineData("Pokémon TCG Elite Trainer Box Mega Evolution")]
     [InlineData("Caixa de Treinador de Elite")] // "de" is a Portuguese preposition, not German
     [InlineData("POKEMON ELITE TRAINER BOX DE LUXO")] // all-caps title: bare codes are ignored
-    [InlineData("Elite Trainer Box (EN/PT)")]
     public void Classify_NoTrustworthyMarker_ReturnsUnknown(string title) =>
-        Assert.Equal(ProductLanguage.Unknown, LanguageClassifier.Classify(title));
+        Assert.Equal(ProductLanguage.Unknown, Classify(title));
 
     [Fact]
-    public void Classify_BothEnglishAndPortugueseMarkers_ReturnsUnknown() =>
-        Assert.Equal(ProductLanguage.Unknown, LanguageClassifier.Classify("Elite Trainer Box (EN) (PT)"));
+    public void Classify_EnglishAndPortuguese_ReturnsEnglish() =>
+        Assert.Equal(ProductLanguage.English, Classify("Elite Trainer Box (EN/PT)"));
 }

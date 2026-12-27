@@ -1,4 +1,6 @@
+using TcgStockBot.UnitTest.Identity;
 using TcgStockBot.Library.Enums;
+using TcgStockBot.Library.Text;
 using TcgStockBot.WebApi.Features.Msrps.Models.Entities;
 using TcgStockBot.WebApi.Features.Msrps.Services;
 using TcgStockBot.WebApi.Features.StockTasks.Models.Entities;
@@ -41,27 +43,27 @@ public class StockTaskPriceRuleTests
     [InlineData("Chaos Rising Booster (EN)", 7.50, MatchOutcome.AboveMaxPrice)]             // 5,99 + 10% = 6,59
     [InlineData("Chaos Rising Booster Display (EN)", 189.00, MatchOutcome.Match)]
     public void Evaluate_EachKindAgainstItsOwnMsrp(string title, double price, MatchOutcome expected) =>
-        Assert.Equal(expected, StockTaskMatcher.Evaluate(SetTask(), Listing(title, (decimal)price), UnmarkedLanguagePolicy.Unknown, Msrp));
+        Assert.Equal(expected, Matching.Evaluate(SetTask(), Listing(title, (decimal)price), UnmarkedLanguagePolicy.Unknown, Msrp));
 
     [Fact]
     public void Evaluate_KindWithoutMsrp_UsesTheFixedMaximum() =>
         Assert.Equal(MatchOutcome.Match,
-            StockTaskMatcher.Evaluate(SetTask(maxPrice: 30m), Listing("Chaos Rising Mini Tin (EN)", 14.99m), UnmarkedLanguagePolicy.Unknown, Msrp));
+            Matching.Evaluate(SetTask(maxPrice: 30m), Listing("Chaos Rising Mini Tin (EN)", 14.99m), UnmarkedLanguagePolicy.Unknown, Msrp));
 
     [Fact]
     public void Evaluate_KindWithoutMsrpAndNoFixedMaximum_IsNoMsrp() =>
         Assert.Equal(MatchOutcome.NoMsrp,
-            StockTaskMatcher.Evaluate(SetTask(), Listing("Chaos Rising Mini Tin (EN)", 14.99m), UnmarkedLanguagePolicy.Unknown, Msrp));
+            Matching.Evaluate(SetTask(), Listing("Chaos Rising Mini Tin (EN)", 14.99m), UnmarkedLanguagePolicy.Unknown, Msrp));
 
     [Fact]
     public void Evaluate_NegativeTolerance_WantsADiscount() =>
         Assert.Equal(MatchOutcome.AboveMaxPrice,
-            StockTaskMatcher.Evaluate(SetTask(tolerance: -10), Listing("Chaos Rising Elite Trainer Box (EN)", 55m), UnmarkedLanguagePolicy.Unknown, Msrp));
+            Matching.Evaluate(SetTask(tolerance: -10), Listing("Chaos Rising Elite Trainer Box (EN)", 55m), UnmarkedLanguagePolicy.Unknown, Msrp));
 
     [Fact]
     public void Evaluate_KindNotWanted_IsOtherKind_AndNotRelevant()
     {
-        var outcome = StockTaskMatcher.Evaluate(SetTask(0m, 10, "etb", "booster-display"), Listing("Chaos Rising Booster (EN)", 4.99m), UnmarkedLanguagePolicy.Unknown, Msrp);
+        var outcome = Matching.Evaluate(SetTask(0m, 10, "etb", "booster-display"), Listing("Chaos Rising Booster (EN)", 4.99m), UnmarkedLanguagePolicy.Unknown, Msrp);
 
         Assert.Equal(MatchOutcome.OtherKind, outcome);
         Assert.False(outcome.IsRelevant());
@@ -70,12 +72,12 @@ public class StockTaskPriceRuleTests
     [Fact]
     public void Evaluate_KindWanted_Matches() =>
         Assert.Equal(MatchOutcome.Match,
-            StockTaskMatcher.Evaluate(SetTask(0m, 10, "etb"), Listing("Chaos Rising ETB (EN)", 59.99m), UnmarkedLanguagePolicy.Unknown, Msrp));
+            Matching.Evaluate(SetTask(0m, 10, "etb"), Listing("Chaos Rising ETB (EN)", 59.99m), UnmarkedLanguagePolicy.Unknown, Msrp));
 
     [Fact]
     public void PriceFor_ReportsKindMsrpAndLimit()
     {
-        var check = StockTaskMatcher.PriceFor(SetTask(), "Chaos Rising Elite Trainer Box", Msrp);
+        var check = StockTaskRules.PriceFor(SetTask(), ProductKindClassifier.Get("etb"), "Chaos Rising Elite Trainer Box", Msrp);
 
         Assert.Equal("etb", check.Kind.Code);
         Assert.Equal(59.99m, check.Msrp?.Price);
@@ -88,6 +90,6 @@ public class StockTaskPriceRuleTests
         var task = SetTask(maxPrice: 200m);
         task.PriceRule = PriceRule.MaxPrice;
 
-        Assert.Equal(200m, StockTaskMatcher.PriceFor(task, "Chaos Rising Booster", Msrp).Limit);
+        Assert.Equal(200m, StockTaskRules.PriceFor(task, ProductKindClassifier.Get("booster-pack"), "Chaos Rising Booster", Msrp).Limit);
     }
 }

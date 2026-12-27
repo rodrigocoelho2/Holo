@@ -84,9 +84,6 @@ public sealed class ListingReportDTO
     /// <summary>Gets or sets when the owner said a listing that was in stock is right; no alert for what they just saw.</summary>
     internal DateTimeOffset? ApprovedInStockAt { get; set; }
 
-    /// <summary>Gets or sets the outcome of the matcher that is not in charge, while the two are compared.</summary>
-    internal MatchOutcome? OtherOutcome { get; set; }
-
     /// <summary>Gets or sets the store's product identifier (ASIN, SKU, EAN…), when known.</summary>
     public string? ProductId { get; set; }
 

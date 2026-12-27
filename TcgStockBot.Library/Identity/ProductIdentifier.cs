@@ -214,7 +214,7 @@ public sealed partial class ProductIdentifier(IdentityCatalog catalog)
         var slugWords = text.Slug.Trim().Split(' ');
 
         bool Marks(string word) => ProductVocabulary.LanguageCodes.Contains(word)
-            ? capitals.Contains(word) || bracketed.Contains(word) || (word != "es" && lastWord == word) || slugWords.TakeLast(2).Contains(word)
+            ? capitals.Contains(word) || bracketed.Contains(word) || (lastWord == word && !ProductVocabulary.WordLikeCodes.Contains(word)) || slugWords.TakeLast(2).Contains(word)
             : text.HasWord(word);
 
         var languages = ProductVocabulary.Languages.Where(language => language.Words.Any(Marks)).Select(static language => language.Language).ToList();

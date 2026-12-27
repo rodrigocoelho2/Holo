@@ -37,5 +37,5 @@ public class CatalogueTests
     [InlineData(TcgGame.Riftbound, "Riftbound")]
     [InlineData(TcgGame.Cyberpunk, "Cyberpunk")]
     public void NewGames_HaveTheirWords(TcgGame game, string words) =>
-        Assert.Equal(words, StockTaskMatcher.GameWords(game));
+        Assert.Equal(words, StockTaskRules.GameWords(game));
 }
