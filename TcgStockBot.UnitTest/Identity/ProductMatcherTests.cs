@@ -123,6 +123,14 @@ public sealed class ProductMatcherTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void SeveralLanguages_AreStillToBeChecked()
+    {
+        var task = new StockTask { Id = "w", Game = TcgGame.Pokemon, Kinds = ["booster-display"], MaxPrice = 200m };
+        Assert.Equal(MatchOutcome.MatchLanguageToConfirm,
+            IdentityTestData.Matcher().Evaluate(task, IdentityTestData.Listing("Booster Box Pitch Black (Inglés y Español)", 185m), UnmarkedLanguagePolicy.Unknown).Outcome);
+    }
+
+    [Fact]
     public void CutTitle_IsReadFromTheAddress()
     {
         var url = "https://shop.example/pokemon/123-pokemon-sv-paldean-fates-booster-bundle-6-820650856174.html";

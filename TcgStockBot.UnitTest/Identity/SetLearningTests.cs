@@ -42,6 +42,7 @@ public sealed class SetLearningTests : IDisposable
         Assert.Contains("flowing fists", learned);
         Assert.Contains("nauctis the sunken realm", learned);
         Assert.DoesNotContain("pitch black", learned);
+        Assert.DoesNotContain("teenager mutant ninja turtle", learned);   // a slip, not a set
         Assert.InRange(learned.Count, 3, 8);   // sets, not characters and decks
     }
 

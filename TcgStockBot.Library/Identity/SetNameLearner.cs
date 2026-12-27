@@ -31,6 +31,7 @@ public static partial class SetNameLearner
     private const int MinimumFormats = 2;
     private const int MinimumLength = 5;
     private const int MaximumWords = 5;
+    private const int MaximumSlips = 2;
     private const string Break = "xbreakx";
 
     private static readonly HashSet<string> SetFormats =
@@ -89,7 +90,7 @@ public static partial class SetNameLearner
             .Select(name => (name.Key, Game: name.Value, Found: candidates[name.Key]))
             .Where(static item => item.Found.Formats.Select(static format => format.Kind).Distinct().Count() >= MinimumFormats
                 && item.Found.Formats.Select(static format => format.Store).Distinct().Count() >= MinimumStores)
-            .Where(item => !catalog.Phrases.Any(phrase => phrase.Game == item.Game && (Inside(phrase.Phrase, item.Key) || Inside(item.Key, phrase.Phrase))))
+            .Where(item => !catalog.Phrases.Any(phrase => phrase.Game == item.Game && (Inside(phrase.Phrase, item.Key) || Inside(item.Key, phrase.Phrase) || IsMisspelling(item.Key, phrase.Phrase))))
             .ToList();
 
         // "Nauctis" and "Nauctis: The Sunken Realm": the fullest name is the set.
@@ -154,6 +155,30 @@ public static partial class SetNameLearner
         var written = titles.Order(StringComparer.Ordinal).Select(title => pattern.Match(title).Value)
             .FirstOrDefault(static found => found.Any(char.IsLower) && found.Any(char.IsUpper));
         return written ?? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name);
+    }
+
+    /// <summary>"Teenager Mutant Ninja Turtle" is a known set written with a slip, not a new one.</summary>
+    private static bool IsMisspelling(string name, string known)
+    {
+        if (known.Length < 10 || Math.Abs(name.Length - known.Length) > MaximumSlips)
+        {
+            return false;
+        }
+
+        var previous = Enumerable.Range(0, known.Length + 1).ToArray();
+        for (var row = 1; row <= name.Length; row++)
+        {
+            var current = new int[known.Length + 1];
+            current[0] = row;
+            for (var column = 1; column <= known.Length; column++)
+            {
+                current[column] = Math.Min(Math.Min(current[column - 1], previous[column]) + 1, previous[column - 1] + (name[row - 1] == known[column - 1] ? 0 : 1));
+            }
+
+            previous = current;
+        }
+
+        return previous[^1] <= MaximumSlips;
     }
 
     private static bool Inside(string words, string longer) => $" {longer} ".Contains($" {words} ", StringComparison.Ordinal);

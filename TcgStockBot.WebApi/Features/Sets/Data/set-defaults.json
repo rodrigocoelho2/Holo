@@ -85,7 +85,7 @@
   { "id": "mtg-spm", "name": "Marvel's Spider-Man", "game": "Magic", "code": "SPM", "releaseDate": "2025-09-26", "aliases": ["spider-man", "spiderman", "marvel spider-man"] },
   { "id": "mtg-tla", "name": "Avatar: The Last Airbender", "game": "Magic", "code": "TLA", "releaseDate": "2025-11-21", "aliases": ["avatar", "last airbender"] },
   { "id": "mtg-ecl", "name": "Lorwyn Eclipsed", "game": "Magic", "code": "ECL", "releaseDate": "2026-01-23", "aliases": ["lorwyn"] },
-  { "id": "mtg-tmt", "name": "Teenage Mutant Ninja Turtles", "game": "Magic", "code": "TMT", "releaseDate": "2026-03-06", "aliases": ["tmnt", "ninja turtles"] },
+  { "id": "mtg-tmt", "name": "Teenage Mutant Ninja Turtles", "game": "Magic", "code": "TMT", "releaseDate": "2026-03-06", "aliases": ["tmnt", "ninja turtles", "teenager mutant ninja turtle"] },
   { "id": "mtg-sos", "name": "Secrets of Strixhaven", "game": "Magic", "code": "SOS", "releaseDate": "2026-04-24", "aliases": ["strixhaven"] },
   { "id": "mtg-msh", "name": "Marvel Super Heroes", "game": "Magic", "code": "MSH", "releaseDate": "2026-06-26" },
   { "id": "mtg-hob", "name": "The Hobbit", "game": "Magic", "code": "HOB", "releaseDate": "2026-08-14", "aliases": ["hobbit"] },

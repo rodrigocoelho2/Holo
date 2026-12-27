@@ -100,7 +100,9 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
             return Verdict(MatchOutcome.LanguageUnknown);
         }
 
-        return Verdict(StockTaskRules.PriceOutcome(listing, price.Limit, noLanguage && unmarkedLanguage == UnmarkedLanguagePolicy.Confirm));
+        // "Inglés y Español": one page sells both, so the language is still to be picked there.
+        var severalLanguages = task.Language == TaskLanguage.English && identity.Languages.Count > 1 && judgement.Lesson is null;
+        return Verdict(StockTaskRules.PriceOutcome(listing, price.Limit, severalLanguages || (noLanguage && unmarkedLanguage == UnmarkedLanguagePolicy.Confirm)));
     }
 
     /// <summary>
