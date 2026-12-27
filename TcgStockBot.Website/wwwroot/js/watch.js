@@ -877,12 +877,12 @@ function wizardRules(wizard, render) {
       h("span", { class: "field-label" }, "Price"),
       segmented([["Msrp", "MSRP + margin"], ["MaxPrice", "Fixed price"]], rules.priceRule, (value) => { rules.priceRule = value; touch("priceRule"); render(); }, "Price rule"),
       msrpMode
-        ? [h("div", { class: "price-head" }, h("span", { class: "muted small" }, "Alerts up to each type's MSRP plus"),
+        ? [h("div", { class: "limit-head" }, h("span", { class: "muted small" }, "Alerts up to each type's MSRP plus"),
           h("label", { class: "price-box" }, toleranceInput, h("span", { "aria-hidden": "true" }, "%"))),
           limits,
-          h("div", { class: "price-head" }, h("span", { class: "muted small" }, "Types without MSRP: up to (optional)"),
+          h("div", { class: "limit-head" }, h("span", { class: "muted small" }, "Types without MSRP: up to (optional)"),
             h("label", { class: "price-box" }, priceInput, h("span", { "aria-hidden": "true" }, "€")))]
-        : h("div", { class: "price-head" }, h("span", { class: "muted small" }, "Alerts up to"),
+        : h("div", { class: "limit-head" }, h("span", { class: "muted small" }, "Alerts up to"),
           h("label", { class: "price-box" }, priceInput, h("span", { "aria-hidden": "true" }, "€"))),
       info),
     field("Watch in", storeChips, rules.stores.size ? null : "None ticked = every active store."),
