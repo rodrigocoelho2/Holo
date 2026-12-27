@@ -611,9 +611,12 @@ function wizardSearch(wizard, render) {
   const changed = () => { if (!wizard.queryTouched) queryInput.value = wizardQuery(wizard); };
   const input = h("input", {
     type: "search", value: wizard.text, placeholder: "e.g. pitch black etb", "aria-label": "What are you looking for", "data-keep-focus": "wizard-text",
-    oninput: (event) => { wizard.text = event.target.value; },
+    oninput: (event) => {
+      wizard.text = event.target.value;
+      clearTimeout(wizard.reading);                       // the chips follow the text once the typing stops
+      wizard.reading = setTimeout(async () => { await readWizardText(wizard); if (state.wizard === wizard && !wizard.running) wizard.render(); }, 450);
+    },
     onkeydown: async (event) => { if (event.key === "Enter") { await readWizardText(wizard); render(); runWizardSearch(wizard, render); } },
-    onchange: async () => { await readWizardText(wizard); if (!wizard.running) render(); },
   });
   setTimeout(() => { if (!wizard.searched && document.activeElement === document.body) input.focus(); }, 0);
 
