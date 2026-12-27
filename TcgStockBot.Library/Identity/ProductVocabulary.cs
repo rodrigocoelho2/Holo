@@ -41,7 +41,7 @@ internal static class ProductVocabulary
         "crimson haze", "stellar miracle", "cyber judge", "wild force", "super electric breaker", "aura seeker", "m6a", "battle partners",
         "mega brave", "mega symphonia", "mega dream", "inferno x", "heat wave arena", "vmax climax", "dream painting", "raging surf",
         "ruler of the black flame", "snow hazard", "clay burst", "ancient roar", "paradise dragona", "glory of team rocket", "violet ex booster",
-        "scarlet ex booster", "kumamoto",
+        "scarlet ex booster", "kumamoto", "blue sky stream",
     ];
 
     /// <summary>Set names and codes that are ordinary words: on their own they are the last proof of a game.</summary>

@@ -67,6 +67,7 @@ public sealed class ProductMatcherTests(ITestOutputHelper output)
     [InlineData("mtg-collector-box", "MTG Reality Fracture Collector's Booster Box", null)]
     [InlineData("mtg-play-box", "MTG Reality Fracture Collector's Booster Box", MatchOutcome.OtherKind)]
     [InlineData("rb-champion-deck", "Lee Sin Champion Deck Set One: Origins - Riftbound", null)]
+    [InlineData("pkm-booster-bundle", "Pokémon 30º Aniversario Booster Bundle", MatchOutcome.Review)]
     [InlineData("op-booster-box", "One Piece Card Game OP-15 Booster Box JP", MatchOutcome.NotEnglish)]
     public void Rules(string task, string title, MatchOutcome? expected) => Assert.Equal(expected, Hidden(task, title));
 

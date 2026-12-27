@@ -51,7 +51,7 @@ internal sealed partial class IdentityText
     /// <returns>The normalized words.</returns>
     public static string Normalize(string text)
     {
-        var plain = TextNormalizer.Normalize(text.Replace('’', '\''));
+        var plain = TextNormalizer.Normalize(text.Replace('’', '\'').Replace("º", string.Empty, StringComparison.Ordinal).Replace("ª", string.Empty, StringComparison.Ordinal));
         plain = PossessiveS().Replace(plain, "s").Replace("&", " and ", StringComparison.Ordinal);
         return string.Join(' ', Word().Matches(plain).Select(static match => match.Value));
     }
