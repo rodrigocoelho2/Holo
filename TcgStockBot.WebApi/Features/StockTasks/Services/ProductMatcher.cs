@@ -116,14 +116,19 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
     {
         var identity = sets.Identifier.Identify(title, url, price);
         var lesson = lessons.Find(task.Id, storeName, title, url);
-        if (lesson is not null)
+        if (lesson is { Answer: LessonAnswer.NotThis })
         {
-            return lesson.Answer == LessonAnswer.Right
-                ? new ProductJudgement(null, identity, [new MatchReason(MatchReasonCode.Approved), .. Proofs(identity)], lesson)
-                : new ProductJudgement(MatchOutcome.NotThis, identity, [new MatchReason(MatchReasonCode.Taught, lesson.Words)], lesson);
+            return new ProductJudgement(MatchOutcome.NotThis, identity, [new MatchReason(MatchReasonCode.Taught, lesson.Words)], lesson);
         }
 
-        if (Problem(task, identity, title) is (var outcome, var reason))
+        // "This is right" said about one task settles everything. Said about every task it settles the doubts and the language:
+        // it doesn't turn a bundle into an Elite Trainer Box for the task that wants those.
+        if (lesson is not null && (lesson.StockTaskId is not null || Problem(task, identity, title) is null))
+        {
+            return new ProductJudgement(null, identity, [new MatchReason(MatchReasonCode.Approved), .. Proofs(identity)], lesson);
+        }
+
+        if ((Problem(task, identity, title) ?? LanguageProblem(task, identity)) is (var outcome, var reason))
         {
             return new ProductJudgement(outcome, identity, [reason]);
         }
@@ -134,7 +139,7 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
             : new ProductJudgement(null, identity, Proofs(identity));
     }
 
-    /// <summary>Why the product is certainly not the one the task wants, or null.</summary>
+    /// <summary>Why the product is certainly not the one the task wants, language aside, or null.</summary>
     private (MatchOutcome Outcome, MatchReason Reason)? Problem(StockTask task, ProductIdentity identity, string title)
     {
         if (identity.Flags.Count > 0)
@@ -187,7 +192,7 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
             return (MatchOutcome.NotAProduct, new MatchReason(MatchReasonCode.NotAProduct));
         }
 
-        return LanguageProblem(task, identity);
+        return null;
     }
 
     private (MatchOutcome Outcome, MatchReason Reason)? LanguageProblem(StockTask task, ProductIdentity identity)

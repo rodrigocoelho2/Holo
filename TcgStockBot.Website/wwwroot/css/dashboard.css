@@ -2044,3 +2044,28 @@ body { font-size: 15px; }
 .discord-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; justify-content: space-between; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .discord-row p { margin: 0; flex: 1 1 260px; }
 .discord-row form { margin: 0; }
+
+/* ------------------------------------------------------------- matching -- */
+
+.why { margin-top: 6px; font-size: 13px; color: var(--text-2); }
+.why > summary { width: fit-content; cursor: pointer; color: var(--text-2); font-weight: 500; }
+.why > summary:hover { color: var(--text); }
+.why > ul, .doubts { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.doubts { font-size: 13px; color: var(--amber); }
+.why > input { width: 100%; margin: 8px 0 6px; }
+.why > .field { margin-top: 12px; }
+.why-actions, .decide-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.decide-actions { margin-top: 0; }
+.decide-notice { align-items: center; color: var(--text); }
+.decide-notice:hover { text-decoration: none; background: var(--surface-3); }
+.result-row.undone { opacity: 0.55; }
+.hidden-block > summary { cursor: pointer; }
+.wizard-search.card { gap: 18px; padding: 20px; }
+.pick-card .pick-title { color: inherit; }
+.pick-card .why { padding: 0 4px; }
+.pick-card .why-actions { padding: 0 4px 4px; }
+
+@media (max-width: 720px) {
+  .decide-actions { flex: 1 1 100%; }
+  .decide-actions .btn { flex: 1; }
+}

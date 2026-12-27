@@ -34,6 +34,7 @@ RENDERERS.watching = function viewWatchlist() {
       watchMenu(),
       linkButton("Watch a product", routeHash("watch"), { iconName: "plus", kind: "primary" }),
     ]),
+    decideNotice(),
     gameTabs(insights.map((insight) => insight.task.game), "products"),
     h("div", { class: "toolbar wrap" },
       segmented([["all", "All", null], ["stock", "With offers", counts.stock], ["searching", "Searching", counts.searching], ["paused", "Paused", counts.paused]],
@@ -157,12 +158,12 @@ RENDERERS.watched = function viewProduct() {
         h("div", { class: "tag-row" }, statusChip, gamePill(task.game), h("span", { class: "tag" }, TASK_LANGUAGES[task.language]?.[1] || "English")),
         h("h1", { class: "product-title" }, task.name || task.id),
         h("p", { class: "rule-sentence" }, "Alerts when it shows up ", h("strong", {}, "in stock"), ", in ", h("strong", {}, TASK_LANGUAGES[task.language]?.[1] || "English"),
-          " and ", h("strong", {}, priceRuleText(task).replace("Up to", "up to")), ". Types: ", h("strong", {}, kindsText(task)), "."),
+          " and ", h("strong", {}, priceRuleText(task).replace("Up to", "up to")), ". Types: ", h("strong", {}, kindsText(task)), task.setIds?.length ? [". Sets: ", h("strong", {}, task.setIds.map(setName).join(", "))] : null, "."),
         task.priceRule === "Msrp" ? limitsTable(task, kinds) : null,
         h("dl", { class: "rules" },
           h("dt", {}, "Search"), h("dd", {}, h("code", { class: "kw mono" }, task.searchQuery)),
-          h("dt", {}, "Must have"), h("dd", {}, keywordChips(task.requiredKeywords || [], "accent")),
-          h("dt", {}, "Ignore if it has"), h("dd", {}, keywordChips(task.excludedKeywords || [], "red"))),
+          task.requiredKeywords?.length ? [h("dt", {}, "Must have"), h("dd", {}, keywordChips(task.requiredKeywords, "accent"))] : null,
+          task.excludedKeywords?.length ? [h("dt", {}, "Ignore if it has"), h("dd", {}, keywordChips(task.excludedKeywords, "red"))] : null),
         h("div", { class: "button-row" },
           button("Check now", { iconName: "bolt", onClick: runNow, kbd: "R" }),
           button("Edit rules", { iconName: "edit", onClick: () => openTaskDrawer(task) }),
@@ -195,14 +196,15 @@ function productResults(insight, kinds) {
   const only = state.productOnlyCandidates;
   const byKind = state.productGroup !== "store";
   const total = insight.reports.reduce((sum, report) => sum + report.listings.length, 0);
-  const candidateCount = insight.reports.reduce((sum, report) => sum + report.listings.filter((listing) => !isIrrelevant(listing) && listing.outcome !== "OtherKind").length, 0);
-  const keep = (listing) => !only || (!isIrrelevant(listing) && listing.outcome !== "OtherKind");
+  const candidateCount = insight.reports.reduce((sum, report) => sum + report.listings.filter((listing) => !isHidden(listing)).length, 0);
+  const keep = (listing) => isHidden(listing) !== only;
   const failed = insight.reports.filter((report) => !report.succeeded);
   const waiting = insight.stores.filter((store) => !insight.reports.some((report) => report.storeName === store.name)).map((store) => store.name);
   const last = insight.lastChecked;
 
   let body;
-  if (byKind) {
+  if (!only) body = hiddenBlocks(task, insight);
+  else if (byKind) {
     const groups = new Map();
     for (const report of insight.reports.filter((item) => item.succeeded)) {
       for (const listing of report.listings.filter(keep)) {
@@ -229,18 +231,36 @@ function productResults(insight, kinds) {
         h("h2", { id: "found-h" }, "What the stores have"),
         h("p", { class: "section-sub" }, last ? `Last search ${relative(last)}. Each result says why it alerted or not.` : "This product hasn't been searched yet.")),
       total ? h("div", { class: "button-row" },
-        segmented([["kind", "By type"], ["store", "By store"]], byKind ? "kind" : "store",
-          (value) => { state.productGroup = value; writePreference("productGroup", value); renderView(true); }, "Group"),
-        segmented([["candidates", "Candidates only", candidateCount], ["all", "Everything", total]], only ? "candidates" : "all",
+        only ? segmented([["kind", "By type"], ["store", "By store"]], byKind ? "kind" : "store",
+          (value) => { state.productGroup = value; writePreference("productGroup", value); renderView(true); }, "Group") : null,
+        segmented([["candidates", "Shown", candidateCount], ["all", "Hidden", total - candidateCount]], only ? "candidates" : "all",
           (value) => { state.productOnlyCandidates = value === "candidates"; writePreference("onlyProducts", state.productOnlyCandidates); renderView(true); }, "Results")) : null),
     body || h("div", { class: "card soft" }, emptyState("search", insight.reports.length ? "No store found this product." : "Waiting for the first check.",
       insight.reports.length ? "Try another search text in “Edit rules”." : "Press “Check now” to skip waiting for the next cycle.")),
     failed.length ? h("div", { class: "callout red" }, icon("alert"), h("div", {},
       h("strong", {}, `${failed.length} ${failed.length === 1 ? "store" : "stores"} failed: `),
       failed.map((report, index) => [index ? " · " : "", h("span", { title: report.error || "" }, report.storeName)]))) : null,
-    empty.length ? h("p", { class: "muted small" }, `No ${only ? "relevant " : ""}results at: ${empty.join(", ")}.`) : null,
+    only && empty.length ? h("p", { class: "muted small" }, `No results at: ${empty.join(", ")}.`) : null,
     waiting.length ? h("p", { class: "muted small" }, `Waiting for the first search: ${waiting.join(", ")}.`) : null,
   ];
+}
+
+/** What the stores also returned and this product leaves out, grouped by why. */
+function hiddenBlocks(task, insight) {
+  const groups = new Map();
+  for (const report of insight.reports.filter((item) => item.succeeded)) {
+    for (const listing of report.listings.filter(isHidden)) {
+      const code = listing.reasons?.[0]?.code || "MissingWord";
+      if (!groups.has(code)) groups.set(code, []);
+      groups.get(code).push({ ...listing, storeName: report.storeName });
+    }
+  }
+  const order = Object.keys(HIDDEN_GROUPS);
+  const blocks = [...groups.entries()].sort(([a], [b]) => order.indexOf(b) - order.indexOf(a));
+  return blocks.length ? h("div", { class: "store-blocks" }, blocks.map(([code, listings]) => h("details", { class: "store-block hidden-block" },
+    h("summary", { class: "store-block-head" }, h("strong", {}, HIDDEN_GROUPS[code] || code), h("span", { class: "store-block-meta" }, `${listings.length} ${listings.length === 1 ? "result" : "results"}`)),
+    h("ul", { class: "result-rows" }, listings.sort((a, b) => a.title.localeCompare(b.title, "en")).slice(0, 80).map((listing) => resultRow(task, listing, insight, true))))))
+    : h("div", { class: "card soft" }, emptyState("check", "Nothing hidden."));
 }
 
 /** Results of one product kind, across stores, cheapest offer first. */
@@ -291,7 +311,8 @@ function resultRow(task, listing, insight, showStore) {
     productArt({ imageUrl: listing.imageUrl, game: task.game, title: listing.title, query: task.searchQuery, size: "thumb" }),
     h("div", { class: "result-text" },
       externalLink(listing.url, listing.title, "result-title"),
-      h("div", { class: "result-meta" }, meta.join(" · "), listing.preOrder ? h("span", { class: "tag accent small" }, "Pre-order") : null)),
+      h("div", { class: "result-meta" }, meta.join(" · "), listing.preOrder ? h("span", { class: "tag accent small" }, "Pre-order") : null),
+      whyBox(listing, task)),
     h("div", { class: "result-price" },
       h("span", { class: `mono price ${isMatch(listing.outcome) ? "accent" : listing.outcome === "AboveMaxPrice" ? "amber" : ""}` }, money(listing.price)),
       listing.priceHistoryKey && TRACKED_OUTCOMES.has(listing.outcome)
@@ -301,10 +322,8 @@ function resultRow(task, listing, insight, showStore) {
     verdict(task, listing, insight));
 }
 
-/** Why a result alerted or not, in words — with the exact word when it can be told from the title. */
+/** Why a result alerted or not, in a few words; the whole story is in its "Why" box. */
 function verdict(task, listing, insight) {
-  const title = normalizeText(listing.title);
-  const words = (list) => (list || []).flatMap((keyword) => keyword.split("|")).map((word) => word.replace(/\*/g, "").trim()).filter(Boolean);
   switch (listing.outcome) {
     case "Match": {
       const alerted = insight.alerts.some((alert) => alert.url === listing.url);
@@ -316,15 +335,8 @@ function verdict(task, listing, insight) {
       const limit = listing.priceLimit ?? task.maxPrice;
       return h("span", { class: "verdict amber" }, listing.price && limit ? `Above · alerts up to ${money(limit)}` : "Above your price");
     }
-    case "ExcludedKeyword": {
-      const found = words(task.excludedKeywords).find((word) => title.includes(normalizeText(word)));
-      return h("span", { class: "verdict" }, found ? `Has “${found}”` : "Has an excluded word");
-    }
-    case "MissingKeyword": {
-      const missing = (task.requiredKeywords || []).find((keyword) => !keyword.split("|").some((word) => title.includes(normalizeText(word.replace(/\*/g, "").trim()))));
-      return h("span", { class: "verdict" }, missing ? `Missing “${missing.split("|")[0].replace(/\*/g, "")}”` : "Not this product");
-    }
     default: {
+      if (isHidden(listing) && listing.reasons?.length) return h("span", { class: "verdict" }, reasonText(listing.reasons[0]));
       const [label, tone] = OUTCOMES[listing.outcome] || [listing.outcome, "plain"];
       return h("span", { class: `verdict ${tone === "plain" ? "" : tone}` }, label);
     }
@@ -373,7 +385,7 @@ async function openPriceHistory(key) {
 
   openDrawer({
     title: summary.title,
-    subtitle: `${summary.storeName} · a seguir desde ${dateTime(summary.firstSeen)}`,
+    subtitle: `${summary.storeName} · known since ${dateTime(summary.firstSeen)}`,
     body: [
       h("div", { class: "stat-boxes four" },
         stat("Now", money(summary.currentPrice), summary.currentInStock ? "in stock" : "sold out"),
@@ -505,22 +517,36 @@ function priceHistoryChart(history) {
 /* ----- Vigiar produto (wizard) ----- */
 
 const WIZARD_WORKERS = 4;
-const STOP_WORDS = new Set(["pokemon", "pokémon", "tcg", "the", "de", "da", "do", "of", "and", "e", "card", "game", "jogo", "cartas", "en", "eng", "english", "ingles", "inglês"]);
-const BASE_EXCLUDED = ["sleeves", "binder", "proxy", "acrylic", "acrilico"];
-const DISCRIMINATORS = ["display", "case", "jp", "japanese", "japones", "korean", "coreano", "chinese", "chines", "es", "espanol", "español", "espanhol", "francais",
-  "deutsch", "italiano", "pokemon center", "half", "mini", "code", "codigo", "empty", "vazio", "replica", "graded", "psa", "single", "carta"];
 
 const wordsOf = (text) => normalizeText(text).replace(/[^a-z0-9]+/g, " ").split(" ").filter(Boolean);
-const containsWord = (text, phrase) => ` ${wordsOf(text).join(" ")} `.includes(` ${wordsOf(phrase).join(" ")} `);
+const titleCase = (text) => text.trim().split(/\s+/).map((word) => (/\d/.test(word) || word.length < 3 ? word : word[0].toUpperCase() + word.slice(1))).join(" ");
+
+/** The types each game sells, the usual ones first. */
+const GAME_KINDS = {
+  Pokemon: ["etb", "booster-bundle", "booster-display", "half-display", "ultra-premium", "super-premium", "premium-collection", "collection", "binder-collection", "poster-collection",
+    "ex-box", "tin", "mini-tin", "checklane-blister", "blister-3", "blister-2", "build-battle", "booster-pack"],
+  Magic: ["booster-display", "collector-booster-display", "bundle", "gift-bundle", "commander-deck", "draft-booster-display", "collector-booster", "booster-pack"],
+  OnePiece: ["booster-display", "deck", "booster-pack", "collection"],
+  Riftbound: ["booster-display", "deck", "booster-pack"],
+  Cyberpunk: ["booster-display", "deck", "booster-pack"],
+  Lorcana: ["booster-display", "deck", "collection", "booster-pack"],
+};
+
+/** How stores write each type: what goes in their search box. */
+const KIND_QUERIES = {
+  etb: "elite trainer box", "booster-bundle": "booster bundle", "booster-display": "booster box", "half-display": "booster box", "collector-booster-display": "collector booster box",
+  "ultra-premium": "premium collection", "super-premium": "premium collection", "premium-collection": "premium collection", "commander-deck": "commander deck", bundle: "bundle", "gift-bundle": "gift bundle",
+  "checklane-blister": "blister", "blister-3": "blister", "blister-2": "blister", "mini-tin": "mini tin", "ex-box": "ex box", "booster-pack": "booster",
+};
 
 function newWizard() {
   return {
-    query: "", game: "Pokemon", running: false, searched: false, done: 0, total: 0,
-    results: [],                                          // { key, storeName, listing, score }
-    hidden: 0,
+    text: "", game: "Pokemon", setIds: new Set(), kinds: new Set(), language: "English",
+    query: "", queryTouched: false,
+    running: false, searched: false, done: 0, total: 0,
+    results: [],                                          // ListingReportDTO + storeName
     failures: [],                                         // { storeName, message }
-    selected: new Set(),
-    rules: { name: "", required: [], excluded: [...BASE_EXCLUDED], maxPrice: "", language: "English", stores: new Set(), priceRule: "Msrp", tolerance: 10, kinds: new Set() },
+    rules: { name: "", required: [], excluded: [], maxPrice: "", stores: new Set(), priceRule: "Msrp", tolerance: 10 },
     touched: new Set(),                                   // rule fields the user edited: suggestions leave them alone
     saving: false,
     errors: null,
@@ -533,186 +559,187 @@ RENDERERS.watch = function viewNewWatch() {
   const root = h("div", { class: "wizard" });
 
   const render = () => keepFocus(root, () => {
-    const step = wizard.selected.size > 0 ? 3 : wizard.searched ? 2 : 1;
+    const step = wizard.searched ? 2 : 1;
     root.replaceChildren(
       h("a", { class: "back-link", href: routeHash("watching") }, icon("back"), "Cancel"),
       h("header", { class: "page-head" }, h("div", { class: "page-title" }, h("h1", {}, "Watch a product"),
-        h("ol", { class: "steps" }, [["Search", 1], ["Pick the right product", 2], ["Price and stores", 3]].map(([label, number]) =>
+        h("ol", { class: "steps" }, [["Say what it is", 1], ["Check the results and the price", 2]].map(([label, number]) =>
           h("li", { class: number < step ? "done" : number === step ? "on" : "" },
             h("span", { class: "step-num" }, number < step ? icon("check") : number), label))))),
       h("div", { class: "wizard-layout" },
         h("section", { class: "wizard-main", "aria-label": "Results" }, wizardSearch(wizard, render), wizardResults(wizard, render)),
         h("aside", { class: "wizard-side" }, wizardRules(wizard, render))));
   });
+  wizard.render = render;                                 // the page can be drawn again while the stores answer
   render();
   return root;
 };
 
+/** What is typed in each store's search: the set when there is one, and the type when there is one. */
+function wizardQuery(wizard) {
+  if (wizard.queryTouched && wizard.query.trim()) return wizard.query.trim();
+  const kinds = [...new Set([...wizard.kinds].map((kind) => (kind === "deck" ? (wizard.game === "OnePiece" ? "starter deck" : wizard.game === "Riftbound" ? "champion deck" : "deck") : KIND_QUERIES[kind] || kindLabel(kind).toLowerCase())))];
+  const set = wizard.setIds.size === 1 ? setName([...wizard.setIds][0]) : "";
+  const kind = kinds.length === 1 ? kinds[0] : "";
+  if (set) return `${set} ${kind}`.trim();
+  // Only Pokémon has these: some stores leave "pokemon" out of the title.
+  if (kind && wizard.game === "Pokemon" && ["elite trainer box", "booster bundle"].includes(kind)) return kind;
+  return `${GAMES[wizard.game] === "Pokémon" ? "pokemon" : (GAMES[wizard.game] || "").toLowerCase()} ${kind}`.trim();
+}
+
+/** Reads the free text and fills in game, set, type and language. */
+async function readWizardText(wizard) {
+  const text = wizard.text.trim();
+  if (!text || text === wizard.readText) return;
+  wizard.readText = text;
+  try {
+    const read = await post("/finder/read", { text });
+    if (read.game && GAMES[read.game]) {
+      if (read.game !== wizard.game) { wizard.setIds.clear(); wizard.kinds.clear(); }
+      wizard.game = read.game;
+    }
+    if (read.setId) { wizard.setIds.clear(); wizard.setIds.add(read.setId); }
+    if (read.kind) { wizard.kinds.clear(); wizard.kinds.add(read.kind); }
+    wizard.language = read.language;
+    wizard.understood = Boolean(read.game || read.setId || read.kind);
+  } catch {
+    wizard.understood = false;
+  }
+}
+
 function wizardSearch(wizard, render) {
+  const changed = () => { if (!wizard.queryTouched) queryInput.value = wizardQuery(wizard); };
   const input = h("input", {
-    type: "search", value: wizard.query, placeholder: "e.g. 30th booster bundle", "aria-label": "What are you looking for", "data-keep-focus": "wizard-query",
-    oninput: (event) => { wizard.query = event.target.value; },
-    onkeydown: (event) => { if (event.key === "Enter") runWizardSearch(wizard, render); },
+    type: "search", value: wizard.text, placeholder: "e.g. pitch black etb", "aria-label": "What are you looking for", "data-keep-focus": "wizard-text",
+    oninput: (event) => { wizard.text = event.target.value; },
+    onkeydown: async (event) => { if (event.key === "Enter") { await readWizardText(wizard); render(); runWizardSearch(wizard, render); } },
+    onchange: async () => { await readWizardText(wizard); if (!wizard.running) render(); },
   });
   setTimeout(() => { if (!wizard.searched && document.activeElement === document.body) input.focus(); }, 0);
-  const game = h("select", { "aria-label": "Game", onchange: (event) => { wizard.game = event.target.value; } },
-    Object.entries(GAMES).map(([value, label]) => h("option", { value, selected: wizard.game === value }, label)));
 
-  return h("div", { class: "wizard-search" },
-    h("div", { class: "wizard-search-row" },
-      h("label", { class: "search-field big" }, icon("search"), input),
-      h("label", { class: "select-pill big" }, h("span", { class: "select-label" }, "Game"), game, icon("down", "select-caret")),
-      button(wizard.running ? "Searching…" : "Search", { kind: "primary", disabled: wizard.running, onClick: () => runWizardSearch(wizard, render) })),
-    h("p", { class: "muted small" }, "Searches every active store at once. Write it the way stores do (skip “pokemon”: some stores leave it out of titles)."));
+  const kindChips = h("div", { class: "store-picks", role: "group", "aria-label": "Types" }, (GAME_KINDS[wizard.game] || state.msrp.kinds.map((kind) => kind.code).filter((kind) => kind !== "other")).map((kind) => {
+    const on = wizard.kinds.has(kind);
+    return h("button", {
+      type: "button", class: `pick-chip ${on ? "on" : ""}`, "aria-pressed": on ? "true" : "false",
+      onclick: () => { if (on) wizard.kinds.delete(kind); else wizard.kinds.add(kind); render(); },
+    }, kindLabel(kind));
+  }));
+  const queryInput = h("input", {
+    type: "text", value: wizardQuery(wizard), "data-keep-focus": "wizard-query", "aria-label": "Text sent to the stores",
+    oninput: (event) => { wizard.query = event.target.value; wizard.queryTouched = event.target.value.trim() !== ""; },
+  });
+
+  return h("div", { class: "wizard-search card" },
+    h("div", { class: "wizard-search-row" }, h("label", { class: "search-field big" }, icon("search"), input),
+      button(wizard.running ? "Searching…" : "Search stores", { kind: "primary", disabled: wizard.running, onClick: async () => { await readWizardText(wizard); render(); runWizardSearch(wizard, render); } })),
+    wizard.readText && wizard.understood === false ? h("p", { class: "amber small" }, "I couldn't tell the game, set or type from that. Pick them below.") : null,
+    field("Game", segmented(Object.entries(GAMES).filter(([value]) => value !== "Other").map(([value, label]) => [value, label]), wizard.game,
+      (value) => { wizard.game = value; wizard.setIds.clear(); wizard.kinds.clear(); render(); }, "Game")),
+    field("Set", setPicker(wizard.game, wizard.setIds, () => { changed(); suggestRules(wizard); })),
+    field("Type", kindChips, wizard.kinds.size ? null : "None ticked = every sealed product."),
+    field("Language", segmented([["English", "English"], ["Japanese", "Japanese"]], wizard.language, (value) => { wizard.language = value; }, "Language")),
+    h("details", { class: "why", open: wizard.queryTouched }, h("summary", {}, "Text sent to the stores"),
+      queryInput, h("p", { class: "muted small" }, "Only finds pages. What counts is the game, set, type and language above.")));
 }
 
 async function runWizardSearch(wizard, render) {
-  const query = wizard.query.trim();
-  if (!query || wizard.running) return;
+  if (wizard.running) return;
   const stores = enabledStores().filter((store) => store.platform !== "Manual");
   if (stores.length === 0) { toast("There are no active stores to search.", "error"); return; }
 
-  Object.assign(wizard, { running: true, searched: true, done: 0, total: stores.length, results: [], hidden: 0, failures: [], selected: new Set(), errors: null });
-  wizard.rules.stores = new Set();
-  wizard.touched.delete("stores");
-  if (!wizard.touched.has("language")) wizard.rules.language = /\b(jp|japanese|japones|japonês)\b/i.test(query) ? "Japanese" : "English";
+  const query = wizardQuery(wizard);
+  Object.assign(wizard, { running: true, searched: true, done: 0, total: stores.length, results: [], failures: [], errors: null });
+  suggestRules(wizard);
   render();
 
-  const queryWords = wordsOf(query).filter((word) => !STOP_WORDS.has(word));
+  const request = { query, game: wizard.game, setIds: [...wizard.setIds], kinds: [...wizard.kinds], language: wizard.language };
   const queue = [...stores];
   await Promise.all(Array.from({ length: WIZARD_WORKERS }, async () => {
     while (queue.length && state.wizard === wizard) {
       const store = queue.shift();
       try {
-        const listings = await post("/store/probe", { store: storeToSaveRequest(store, null), query });
-        const scored = listings.map((listing) => {
-          const titleWords = new Set(wordsOf(listing.title));
-          const hits = queryWords.filter((word) => titleWords.has(word)).length;
-          return { key: `${store.name}|${listing.url}`, storeName: store.name, listing, score: queryWords.length ? hits / queryWords.length : 1 };
-        });
-        const otherLanguage = wizard.rules.language === "English" ? /\b(jp|japanese|japones|japonês|korean|chinese|es|espanol|español)\b/i : /\b(en|english|ingles|inglês)\b/i;
-        for (const item of scored) item.otherLanguage = otherLanguage.test(item.listing.title);
-        const relevant = scored.filter((item) => item.score >= 0.5).sort(byRelevance).slice(0, 6);
-        wizard.hidden += scored.length - relevant.length;
-        wizard.results.push(...relevant);
-        // Pre-select the obvious ones: every word of the search, and not another language.
-        for (const item of relevant) if (item.score === 1 && !item.otherLanguage) wizard.selected.add(item.key);
+        const listings = await post("/finder/search", { ...request, storeName: store.name });
+        wizard.results.push(...listings.map((listing) => ({ ...listing, storeName: store.name })));
       } catch (error) {
         wizard.failures.push({ storeName: store.name, message: errorText(error) });
       }
       wizard.done++;
-      if (state.wizard === wizard) { suggestRules(wizard); render(); }
+      if (state.wizard === wizard) { suggestRules(wizard); wizard.render(); }
     }
   }));
   wizard.running = false;
-  if (state.wizard === wizard) { suggestRules(wizard); render(); }
+  if (state.wizard === wizard) { suggestRules(wizard); wizard.render(); }
 }
 
-/** Fills the rules from the chosen results, leaving alone whatever the user already edited. */
+const wizardShown = (wizard) => wizard.results.filter((listing) => !isHidden(listing) && !isDoubt(listing));
+
+/** Fills the name and the price from what was asked and found, leaving alone whatever the user already edited. */
 function suggestRules(wizard) {
-  const chosen = wizard.results.filter((item) => wizard.selected.has(item.key));
-  const others = wizard.results.filter((item) => !wizard.selected.has(item.key));
   const rules = wizard.rules;
-  const titles = chosen.map((item) => item.listing.title);
-
-  if (!wizard.touched.has("name")) rules.name = chosen.length ? suggestName(titles) : titleCase(wizard.query);
-
-  if (!wizard.touched.has("required")) {
-    const words = wordsOf(wizard.query).filter((word) => !STOP_WORDS.has(word) && word.length > 1);
-    const kept = titles.length ? words.filter((word) => titles.every((title) => containsWord(title, word))) : words;
-    // Join neighbours that always appear together ("booster bundle").
-    const phrases = [];
-    for (const word of kept) {
-      const previous = phrases[phrases.length - 1];
-      const joined = previous ? `${previous} ${word}` : null;
-      const plainWords = !/\d/.test(word) && !/\d/.test(previous || "");
-      if (joined && plainWords && words.join(" ").includes(joined) && titles.every((title) => containsWord(title, joined))) phrases[phrases.length - 1] = joined;
-      else phrases.push(word);
-    }
-    rules.required = phrases;
+  const shown = wizardShown(wizard);
+  if (!wizard.touched.has("name")) {
+    const sets = [...wizard.setIds].map(setName);
+    const kinds = [...wizard.kinds].map(kindLabel);
+    rules.name = [sets.length ? sets.join(" / ") : GAMES[wizard.game], kinds.length > 2 ? `${kinds.length} types` : kinds.join(" / ")].filter(Boolean).join(" ")
+      + (wizard.language === "Japanese" ? " (JP)" : "");
   }
-
-  if (!wizard.touched.has("excluded")) {
-    const extra = DISCRIMINATORS.filter((word) => others.some((item) => containsWord(item.listing.title, word)) && !titles.some((title) => containsWord(title, word)));
-    rules.excluded = [...new Set([...BASE_EXCLUDED, ...extra])];
-  }
-
+  if (!wizard.touched.has("priceRule")) rules.priceRule = wizard.game === "Pokemon" && (!shown.length || shown.some((listing) => listing.msrp)) ? "Msrp" : "MaxPrice";
   if (!wizard.touched.has("maxPrice")) {
-    const prices = chosen.map((item) => item.listing.price).filter((price) => price !== null && price !== undefined).sort((a, b) => a - b);
-    rules.maxPrice = prices.length ? Math.ceil(prices[Math.floor((prices.length - 1) / 2)]) : "";
+    const prices = shown.map((listing) => listing.price).filter((price) => price !== null && price !== undefined).sort((a, b) => a - b);
+    // With the MSRP rule the fixed maximum is only an optional fallback: empty unless the user types one.
+    rules.maxPrice = rules.priceRule === "MaxPrice" && prices.length ? Math.ceil(prices[Math.floor((prices.length - 1) / 2)]) : "";
   }
-
-  if (!wizard.touched.has("stores")) rules.stores = new Set(chosen.map((item) => item.storeName));
-
-  // Kinds: the ones chosen (a set search keeps ETB, Bundle… and drops the rest); MSRP rule when they all have one.
-  if (!wizard.touched.has("kinds")) rules.kinds = new Set(chosen.map((item) => item.listing.kind || "other").filter((kind) => kind !== "other"));
-  if (!wizard.touched.has("priceRule")) {
-    const withMsrp = chosen.filter((item) => item.listing.msrp);
-    rules.priceRule = gameKey(wizard.game) === "Pokemon" && chosen.length > 0 && withMsrp.length === chosen.length ? "Msrp" : "MaxPrice";
-  }
-  // With the MSRP rule the fixed maximum is only an optional fallback: leave it empty unless the user typed one.
-  if (rules.priceRule === "Msrp" && !wizard.touched.has("maxPrice")) rules.maxPrice = "";
-}
-
-/** Best wizard results first: all the words, the right language, in stock, cheaper. */
-const byRelevance = (a, b) => (b.score - a.score) || (a.otherLanguage - b.otherLanguage) || (b.listing.inStock - a.listing.inStock) || byPrice(a.listing, b.listing);
-
-const titleCase = (text) => text.trim().split(/\s+/).map((word) => (/\d/.test(word) || word.length < 3 ? word : word[0].toUpperCase() + word.slice(1))).join(" ");
-
-/** The cleanest of the chosen titles: no "Pokémon TCG:" prefix, no language marker, no store noise. */
-function suggestName(titles) {
-  const cleaned = titles.map((title) => title
-    .replace(/^(pok[eé]mon\s*(tcg)?|pkm|tcg)\s*[:\-–—]?\s*/i, "")
-    .replace(/\s*[([]?\b(en|eng|english|ingl[eê]s|inglesa?)\b[)\]]?\s*/gi, " ")
-    .replace(/\s*[-–—|]\s*$/g, "")
-    .replace(/\s{2,}/g, " ")
-    .trim()).filter(Boolean);
-  return cleaned.sort((a, b) => a.length - b.length)[0] || titles[0] || "";
 }
 
 function wizardResults(wizard, render) {
   if (!wizard.searched) {
-    return h("div", { class: "card soft" }, emptyState("search", "Start by searching for the product.",
-      "You see what each store has, tick the right results and the rules are suggested from them."));
+    return h("div", { class: "card soft" }, emptyState("search", "Say what it is, not how stores write it.",
+      "Spanish names, codes and abbreviations of the same set are recognised, and accessories, single cards and other games stay out."));
   }
-  const storesWithResults = new Set(wizard.results.map((item) => item.storeName));
-  const sorted = wizard.results.slice().sort(byRelevance);
+  const shown = wizardShown(wizard).sort((a, b) => (b.inStock - a.inStock) || byPrice(a, b));
+  const doubtful = wizard.results.filter(isDoubt).sort(byPrice);
+  const hidden = wizard.results.filter(isHidden);
+  const stores = new Set(shown.map((listing) => listing.storeName));
+  const wish = { id: null, name: wizard.rules.name, game: wizard.game, searchQuery: wizardQuery(wizard) };
+
+  /** An answer here is for every watch; the results are read again from the stores' last reply. */
+  const answered = async (listing, answer) => {
+    if (await teach(lessonRequest(listing, { answer }), answer === "Right" ? "Got it: it shows from now on" : "Hidden")) {
+      listing.outcome = answer === "Right" ? (listing.inStock ? "Match" : "OutOfStock") : "NotThis";
+      listing.reasons = [{ code: answer === "Right" ? "Approved" : "Taught", detail: "" }];
+      suggestRules(wizard);
+      wizard.render();
+    }
+  };
+  const card = (listing) => h("div", { class: "pick-card" },
+    h("div", { class: "pick-art" }, productArt({ imageUrl: listing.imageUrl, game: wizard.game, title: listing.title, query: wish.searchQuery, size: "card" })),
+    h("div", { class: "pick-store" }, listing.storeName, h("span", { class: "muted" }, ` · ${listing.kindLabel || kindLabel(listing.kind)}`)),
+    externalLink(listing.url, listing.title, "pick-title"),
+    h("details", { class: "why" }, h("summary", {}, isDoubt(listing) ? "Why it's in doubt" : "Why it shows"),
+      h("ul", {}, (listing.reasons || []).map((reason) => h("li", {}, reasonText(reason))))),
+    h("div", { class: "pick-foot" },
+      h("span", { class: "mono price" }, money(listing.price), " ", msrpPill(listing.price, listing.msrp)),
+      h("span", { class: listing.inStock ? "accent small" : "muted small" }, listing.inStock ? "In stock" : "Sold out")),
+    h("div", { class: "why-actions" },
+      isDoubt(listing) ? button("Yes, it is", { iconName: "check", kind: "small", onClick: () => answered(listing, "Right") }) : null,
+      button("Not this", { iconName: "close", kind: "small", onClick: () => answered(listing, "NotThis") })));
 
   return h("div", { class: "wizard-results" },
     h("div", { class: "section-head" },
-      h("h2", {}, wizard.running ? `Searching… ${wizard.done} of ${wizard.total} stores` : `Found in ${storesWithResults.size} ${storesWithResults.size === 1 ? "store" : "stores"}`),
-      wizard.results.length ? h("span", { class: "section-note" }, "Tick the ones that are the product you want. ", h("strong", {}, `${wizard.selected.size} picked`)) : null),
+      h("h2", {}, wizard.running ? `Searching… ${wizard.done} of ${wizard.total} stores` : `${shown.length} ${shown.length === 1 ? "offer" : "offers"} in ${stores.size} ${stores.size === 1 ? "store" : "stores"}`)),
     wizard.running ? h("div", { class: "bar wide" }, h("span", { style: `width:${Math.round((wizard.done / Math.max(1, wizard.total)) * 100)}%` })) : null,
-    sorted.length
-      ? h("div", { class: "pick-grid" }, sorted.map((item) => pickCard(wizard, item, render)))
-      : wizard.running ? null : h("div", { class: "card soft" }, emptyState("search", "No store has anything like it.", "Try fewer words or another spelling.")),
-    !wizard.running && (wizard.hidden || wizard.failures.length)
-      ? h("p", { class: "muted small" },
-        wizard.hidden ? `${wizard.hidden} result(s) hidden because they don't have the search words. ` : null,
-        wizard.failures.length ? `No answer: ${wizard.failures.map((failure) => failure.storeName).join(", ")}.` : null)
-      : null);
+    shown.length ? h("div", { class: "pick-grid" }, shown.map(card))
+      : wizard.running ? null : h("div", { class: "card soft" }, emptyState("search", "No store has it right now.", "You can still watch it: you'll be told when one does.")),
+    doubtful.length ? [h("div", { class: "section-head" }, h("h2", {}, "You decide"), h("span", { class: "section-note" }, "Something is odd about these.")), h("div", { class: "pick-grid" }, doubtful.map(card))] : null,
+    hidden.length ? h("details", { class: "store-block hidden-block" },
+      h("summary", { class: "store-block-head" }, h("strong", {}, "Hidden"), h("span", { class: "store-block-meta" }, `${hidden.length} ${hidden.length === 1 ? "result" : "results"}`)),
+      h("ul", { class: "result-rows" }, hidden.slice(0, 120).map((listing) => h("li", { class: "result-row" },
+        h("div", { class: "result-text" }, externalLink(listing.url, listing.title, "result-title"), h("div", { class: "result-meta" }, listing.storeName)),
+        h("span", { class: "verdict" }, listing.reasons?.length ? reasonText(listing.reasons[0]) : ""))))) : null,
+    !wizard.running && wizard.failures.length ? h("p", { class: "muted small" }, `No answer: ${wizard.failures.map((failure) => failure.storeName).join(", ")}.`) : null);
 }
 
-function pickCard(wizard, item, render) {
-  const { listing } = item;
-  const checked = wizard.selected.has(item.key);
-  const toggle = (event) => {
-    if (event.target.checked) wizard.selected.add(item.key); else wizard.selected.delete(item.key);
-    suggestRules(wizard);
-    render();
-  };
-  return h("label", { class: `pick-card ${checked ? "on" : ""}` },
-    h("div", { class: "pick-art" },
-      productArt({ imageUrl: listing.imageUrl, game: wizard.game, title: listing.title, query: wizard.query, size: "card" }),
-      h("input", { type: "checkbox", class: "pick-check", checked, "aria-label": `${listing.title} (${item.storeName})`, onchange: toggle })),
-    h("div", { class: "pick-store" }, item.storeName, h("span", { class: "muted" }, ` · ${listing.kindLabel || kindLabel(listing.kind)}`)),
-    h("div", { class: "pick-title", title: listing.title }, listing.title),
-    h("div", { class: "pick-foot" },
-      h("span", { class: "mono price" }, money(listing.price), " ", msrpPill(listing.price, listing.msrp)),
-      h("span", { class: listing.inStock ? "accent small" : "muted small" }, listing.inStock ? "In stock" : "Sold out")));
-}
-
-/** Editable list of words: removable chips and a "+ palavra" input. */
+/** Editable list of words: removable chips and a "+ word" input. */
 function keywordEditor(words, tone, onChange, label) {
   const container = h("div", { class: "kw-row editable", role: "group", "aria-label": label });
   const render = () => {
@@ -735,7 +762,7 @@ function keywordEditor(words, tone, onChange, label) {
       onblur: () => { if (input.value.trim()) { words.push(...splitList(input.value).filter((word) => !words.includes(word))); onChange(words); render(); } },
     });
     container.replaceChildren(...words.map((word, index) => h("span", { class: `kw ${tone}` }, word,
-      h("button", { type: "button", class: "kw-remove", "aria-label": `Tirar “${word}”`, onclick: () => { words.splice(index, 1); onChange(words); render(); } }, "×"))), input);
+      h("button", { type: "button", class: "kw-remove", "aria-label": `Remove “${word}”`, onclick: () => { words.splice(index, 1); onChange(words); render(); } }, "×"))), input);
   };
   render();
   return container;
@@ -744,8 +771,8 @@ function keywordEditor(words, tone, onChange, label) {
 function wizardRules(wizard, render) {
   const rules = wizard.rules;
   const disabled = !wizard.searched;
-  const chosen = wizard.results.filter((item) => wizard.selected.has(item.key));
-  const prices = chosen.map((item) => item.listing.price).filter((price) => price !== null && price !== undefined);
+  const chosen = wizardShown(wizard);
+  const prices = chosen.map((item) => item.price).filter((price) => price !== null && price !== undefined);
   const low = prices.length ? Math.min(...prices) : null;
   const high = prices.length ? Math.max(...prices) : null;
   const touch = (name) => wizard.touched.add(name);
@@ -754,19 +781,19 @@ function wizardRules(wizard, render) {
   /** The limit of one chosen result under the rules as they are now. */
   const limitOf = (item) => {
     const fixed = Number(rules.maxPrice) || 0;
-    if (msrpMode && item.listing.msrp) return Math.round(item.listing.msrp * (100 + (Number(rules.tolerance) || 0))) / 100;
+    if (msrpMode && item.msrp) return Math.round(item.msrp * (100 + (Number(rules.tolerance) || 0))) / 100;
     return fixed > 0 ? fixed : null;
   };
 
   const info = h("p", { class: "muted small price-info" });
   const renderInfo = () => {
-    const ok = chosen.filter((item) => item.listing.inStock && item.listing.price !== null && limitOf(item) !== null && item.listing.price <= limitOf(item));
+    const ok = chosen.filter((item) => item.inStock && item.price !== null && limitOf(item) !== null && item.price <= limitOf(item) && (!rules.stores.size || rules.stores.has(item.storeName)));
     const count = new Set(ok.map((item) => item.storeName)).size;
     info.replaceChildren();
     append(info, [prices.length
-      ? [`The picked ones cost `, h("span", { class: "mono strong" }, low === high ? money(low) : `${money(low)} – ${money(high)}`), `. `,
+      ? [`They cost `, h("span", { class: "mono strong" }, low === high ? money(low) : `${money(low)} – ${money(high)}`), `. `,
         `With these rules it would alert now at `, h("strong", {}, `${count} ${count === 1 ? "store" : "stores"}`), "."]
-      : "Pick results to see the prices."]);
+      : "Nothing found yet to compare prices with."]);
   };
   renderInfo();
 
@@ -782,26 +809,16 @@ function wizardRules(wizard, render) {
   });
   const limits = h("div", { class: "limits compact" });
   const renderLimits = () => {
-    const kinds = [...new Set(chosen.map((item) => item.listing.kind).filter(Boolean))].filter((kind) => !rules.kinds.size || rules.kinds.has(kind));
+    const kinds = [...new Set(chosen.map((item) => item.kind).filter(Boolean))];
     limits.replaceChildren(...kinds.sort((a, b) => kindOrder(a) - kindOrder(b)).map((kind) => {
-      const item = chosen.find((candidate) => candidate.listing.kind === kind);
+      const item = chosen.find((candidate) => candidate.kind === kind);
       const limit = limitOf(item);
-      return h("div", { class: "limit" }, h("span", {}, item.listing.kindLabel || kindLabel(kind)),
+      return h("div", { class: "limit" }, h("span", {}, item.kindLabel || kindLabel(kind)),
         h("strong", { class: "mono" }, limit ? `up to ${money(limit)}` : "doesn't alert"),
-        h("small", {}, item.listing.msrp ? `MSRP ${money(item.listing.msrp)}` : "no MSRP"));
+        h("small", {}, item.msrp ? `MSRP ${money(item.msrp)}` : "no MSRP"));
     }));
   };
   renderLimits();
-
-  const kindsFound = [...new Set(wizard.results.map((item) => item.listing.kind || "other"))].filter((kind) => kind !== "other").sort((a, b) => kindOrder(a) - kindOrder(b));
-  const kindChips = h("div", { class: "store-picks", role: "group", "aria-label": "Product types" },
-    kindsFound.map((kind) => {
-      const on = rules.kinds.has(kind);
-      return h("button", {
-        type: "button", class: `pick-chip ${on ? "on" : ""}`, "aria-pressed": on ? "true" : "false", disabled,
-        onclick: () => { if (rules.kinds.has(kind)) rules.kinds.delete(kind); else rules.kinds.add(kind); touch("kinds"); render(); },
-      }, kindLabel(kind));
-    }));
 
   const storeChips = h("div", { class: "store-picks", role: "group", "aria-label": "Watch in" },
     enabledStores().filter((store) => store.platform !== "Manual").map((store) => {
@@ -819,18 +836,18 @@ function wizardRules(wizard, render) {
     }));
 
   const request = () => ({
-    name: rules.name.trim(), enabled: true, storeNames: [...rules.stores], searchQuery: wizard.query.trim(),
+    name: rules.name.trim(), enabled: true, storeNames: [...rules.stores], searchQuery: wizardQuery(wizard),
     requiredKeywords: rules.required, excludedKeywords: rules.excluded, maxPrice: Number(rules.maxPrice) || 0,
-    priceRule: rules.priceRule, msrpTolerancePercent: Number(rules.tolerance) || 0, kinds: [...rules.kinds],
-    language: rules.language, game: wizard.game,
+    priceRule: rules.priceRule, msrpTolerancePercent: Number(rules.tolerance) || 0, kinds: [...wizard.kinds], setIds: [...wizard.setIds],
+    language: wizard.language, game: wizard.game,
   });
 
   const save = async () => {
     wizard.errors = null;
     const name = rules.name.trim();
-    let id = slugify(name || wizard.query) || "product";
+    let id = slugify(name || wizardQuery(wizard)) || "product";
     const taken = new Set(state.tasks.map((task) => task.id.toLowerCase()));
-    for (let suffix = 2; taken.has(id.toLowerCase()); suffix++) id = `${slugify(name || wizard.query).slice(0, 36)}-${suffix}`;
+    for (let suffix = 2; taken.has(id.toLowerCase()); suffix++) id = `${slugify(name || wizardQuery(wizard)).slice(0, 36)}-${suffix}`;
     wizard.saving = true;
     render();
     try {
@@ -850,10 +867,9 @@ function wizardRules(wizard, render) {
   const openFullForm = () => openTaskDrawer({ id: "", ...request() }, true);
 
   return h("div", { class: `card rules-panel ${disabled ? "disabled" : ""}` },
-    h("h2", {}, "Suggested rules"),
-    h("p", { class: "muted small" }, disabled ? "They show up after the search." : "Taken from the products you picked. Adjust if needed."),
+    h("h2", {}, "Price and stores"),
+    h("p", { class: "muted small" }, disabled ? "Search first to see what it costs now." : "Suggested from what the stores have. Adjust if needed."),
     field("Name", textInput(rules.name, (value) => { rules.name = value; touch("name"); }, { disabled, placeholder: "e.g. 30th Celebration Booster Bundle", "data-keep-focus": "wizard-name" })),
-    kindsFound.length ? field("Product types", kindChips, rules.kinds.size ? "Only alerts for these types." : "None ticked = every type.") : null,
     h("div", { class: "field" },
       h("span", { class: "field-label" }, "Price"),
       segmented([["Msrp", "MSRP + margin"], ["MaxPrice", "Fixed price"]], rules.priceRule, (value) => { rules.priceRule = value; touch("priceRule"); render(); }, "Price rule"),
@@ -866,11 +882,10 @@ function wizardRules(wizard, render) {
         : h("div", { class: "price-head" }, h("span", { class: "muted small" }, "Alerts up to"),
           h("label", { class: "price-box" }, priceInput, h("span", { "aria-hidden": "true" }, "€"))),
       info),
-    field("Must have all", keywordEditor(rules.required, "accent", () => touch("required"), "Must have all"),
-      "Alternatives with | (booster box|booster display) and * for the start of a word (op* matches OP-15)."),
-    field("Ignore if it has", keywordEditor(rules.excluded, "red", () => touch("excluded"), "Ignore if it has")),
-    field("Language", segmented([["English", "English"], ["Japanese", "Japanese"]], rules.language, (value) => { rules.language = value; touch("language"); }, "Language")),
-    field("Watch in", storeChips, rules.stores.size ? "The stores where we found the product are already ticked." : "None ticked = every active store."),
+    field("Watch in", storeChips, rules.stores.size ? null : "None ticked = every active store."),
+    h("details", { class: "why", open: rules.required.length > 0 || rules.excluded.length > 0 }, h("summary", {}, "Extra words (optional)"),
+      field("Must have all", keywordEditor(rules.required, "accent", () => touch("required"), "Must have all"), "Alternatives with | and * for the start of a word."),
+      field("Ignore if it has", keywordEditor(rules.excluded, "red", () => touch("excluded"), "Ignore if it has"))),
     wizard.errors ? errorList(wizard.errors) : null,
     h("div", { class: "rules-actions" },
       button(wizard.saving ? "Saving…" : "Start watching", { kind: "primary big block", disabled: disabled || wizard.saving, onClick: save }),

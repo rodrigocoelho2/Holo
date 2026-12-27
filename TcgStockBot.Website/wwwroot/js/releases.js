@@ -196,7 +196,7 @@ function releaseCalendar(releases) {
 
 /** Opens "Vigiar produto" with the release name already in the search. */
 function watchRelease(release) {
-  state.wizard = { ...newWizard(), query: release.name, game: gameKey(release.game) };
+  state.wizard = { ...newWizard(), game: gameKey(release.game), setIds: new Set(release.setId ? [release.setId] : []), text: release.setId ? "" : release.name };
   go("watch");
 }
 

@@ -8,6 +8,7 @@ using TcgStockBot.WebApi.Extensions.Mvc;
 using TcgStockBot.WebApi.Extensions.Services;
 using TcgStockBot.WebApi.Features.Lessons.Models.DTOs;
 using TcgStockBot.WebApi.Features.Lessons.Services;
+using TcgStockBot.WebApi.Features.Monitors.Services;
 
 namespace TcgStockBot.WebApi.Features.Lessons.Controllers;
 
@@ -16,6 +17,7 @@ namespace TcgStockBot.WebApi.Features.Lessons.Controllers;
 /// </summary>
 /// <param name="logger">Logger.</param>
 /// <param name="lessonService">Lesson rules.</param>
+/// <param name="verdictRefresher">Judges the last results again.</param>
 [Authorize]
 [Route("lesson")]
 [ApiController]
@@ -26,10 +28,12 @@ namespace TcgStockBot.WebApi.Features.Lessons.Controllers;
 [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
 internal sealed class LessonController(
     ILogger<LessonController> logger,
-    ILessonService lessonService) : InternalControllerBase
+    ILessonService lessonService,
+    IVerdictRefresher verdictRefresher) : InternalControllerBase
 {
     private readonly ILogger<LessonController> _logger = logger;
     private readonly ILessonService _lessonService = lessonService;
+    private readonly IVerdictRefresher _verdictRefresher = verdictRefresher;
 
     /// <summary>
     /// Lists what was taught.
@@ -61,6 +65,7 @@ internal sealed class LessonController(
             _logger.LogInformation("LessonSave");
 
         var apiResponse = await _lessonService.SaveAsync(item);
+        await _verdictRefresher.RefreshAsync();
         return apiResponse.ToActionResult();
     }
 
@@ -79,6 +84,7 @@ internal sealed class LessonController(
             _logger.LogInformation("LessonUndo");
 
         var apiResponse = await _lessonService.UndoAsync(item);
+        await _verdictRefresher.RefreshAsync();
         return apiResponse.ToActionResult();
     }
 }

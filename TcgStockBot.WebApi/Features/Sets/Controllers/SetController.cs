@@ -6,6 +6,7 @@ using Swashbuckle.AspNetCore.Annotations;
 using TcgStockBot.Library.Validation;
 using TcgStockBot.WebApi.Extensions.Mvc;
 using TcgStockBot.WebApi.Extensions.Services;
+using TcgStockBot.WebApi.Features.Monitors.Services;
 using TcgStockBot.WebApi.Features.Sets.Models.DTOs;
 using TcgStockBot.WebApi.Features.Sets.Services;
 
@@ -16,6 +17,7 @@ namespace TcgStockBot.WebApi.Features.Sets.Controllers;
 /// </summary>
 /// <param name="logger">Logger.</param>
 /// <param name="setService">Set rules.</param>
+/// <param name="verdictRefresher">Judges the last results again.</param>
 [Authorize]
 [Route("set")]
 [ApiController]
@@ -26,10 +28,12 @@ namespace TcgStockBot.WebApi.Features.Sets.Controllers;
 [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
 internal sealed class SetController(
     ILogger<SetController> logger,
-    ISetService setService) : InternalControllerBase
+    ISetService setService,
+    IVerdictRefresher verdictRefresher) : InternalControllerBase
 {
     private readonly ILogger<SetController> _logger = logger;
     private readonly ISetService _setService = setService;
+    private readonly IVerdictRefresher _verdictRefresher = verdictRefresher;
 
     /// <summary>
     /// Lists every set.
@@ -62,6 +66,7 @@ internal sealed class SetController(
             _logger.LogInformation("SetReject");
 
         var apiResponse = await _setService.RejectAsync(item);
+        await _verdictRefresher.RefreshAsync();
         return apiResponse.ToActionResult();
     }
 }

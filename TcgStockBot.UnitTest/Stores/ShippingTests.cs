@@ -23,10 +23,10 @@ public sealed class ShippingTests : IDisposable
     [Theory]
     [InlineData(null, null, 50, null)]
     [InlineData(4.99, null, 50, 4.99)]
-    [InlineData(4.99, 60, 59.99, 4.99)]
-    [InlineData(4.99, 60, 60, 0)]
-    [InlineData(4.99, 60, 179.99, 0)]
-    [InlineData(0, null, 10, 0)]
+    [InlineData(4.99, 60d, 59.99, 4.99)]
+    [InlineData(4.99, 60d, 60, 0d)]
+    [InlineData(4.99, 60d, 179.99, 0d)]
+    [InlineData(0d, null, 10, 0d)]
     public void ShippingFor_IsFreeFromTheThreshold(double? cost, double? freeFrom, double price, double? expected)
     {
         var store = new Store { ShippingCost = (decimal?)cost, FreeShippingFrom = (decimal?)freeFrom };
@@ -52,7 +52,7 @@ public sealed class ShippingTests : IDisposable
 
     [Theory]
     [InlineData(-1, null, "ShippingCost")]
-    [InlineData(4.99, 900, "FreeShippingFrom")]
+    [InlineData(4.99, 900d, "FreeShippingFrom")]
     public async Task Save_ShippingOutOfRange_IsRejected(double cost, double? freeFrom, string field)
     {
         var response = await Service().SaveAsync(new StoreSaveRequest

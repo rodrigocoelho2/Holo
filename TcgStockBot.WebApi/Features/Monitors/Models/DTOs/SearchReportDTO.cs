@@ -1,5 +1,6 @@
 using TcgStockBot.Library.Enums;
 using TcgStockBot.Library.Identity;
+using TcgStockBot.WebApi.Features.StockTasks.Services;
 
 namespace TcgStockBot.WebApi.Features.Monitors.Models.DTOs;
 
@@ -37,6 +38,18 @@ public sealed class SearchReportDTO
 
     /// <summary>Gets how many listings alert (including "language to confirm").</summary>
     public int MatchCount => Listings.Count(static listing => listing.Outcome.IsMatch());
+
+    /// <summary>
+    /// The same search with its results judged again.
+    /// </summary>
+    /// <param name="listings">The results.</param>
+    /// <returns>A new report; the one being read by others doesn't change.</returns>
+    internal SearchReportDTO WithListings(List<ListingReportDTO> listings)
+    {
+        var copy = (SearchReportDTO)MemberwiseClone();
+        copy.Listings = listings;
+        return copy;
+    }
 }
 
 /// <summary>
@@ -106,4 +119,23 @@ public sealed class ListingReportDTO
 
     /// <summary>Gets or sets the highest price that alerts for this listing (task rule), or null when there is none.</summary>
     public decimal? PriceLimit { get; set; }
+
+    /// <summary>
+    /// The same listing with another verdict.
+    /// </summary>
+    /// <param name="verdict">The verdict.</param>
+    /// <returns>A new listing report.</returns>
+    internal ListingReportDTO WithVerdict(MatchVerdict verdict)
+    {
+        var copy = (ListingReportDTO)MemberwiseClone();
+        copy.Outcome = verdict.Outcome;
+        copy.Reasons = verdict.Reasons;
+        copy.Language = verdict.Identity.Language;
+        copy.SetId = verdict.Identity.Set?.SetId;
+        copy.Kind = verdict.Identity.Kind.Code;
+        copy.KindLabel = verdict.Identity.Kind.Label;
+        copy.Msrp = verdict.Price.Msrp?.Price;
+        copy.PriceLimit = verdict.Price.Limit;
+        return copy;
+    }
 }

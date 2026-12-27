@@ -28,6 +28,7 @@ RENDERERS.radar = function viewRadar() {
       button("Check now", { iconName: "bolt", onClick: runNow, kbd: "R", title: "Search every store now (shortcut R)" }),
       linkButton("Watch a product", routeHash("watch"), { iconName: "plus", kind: "primary" }),
     ]),
+    decideNotice(),
 
     gameTabs(everyOffer.map((offer) => offer.task.game), "offers"),
     h("div", { class: "kpis" },

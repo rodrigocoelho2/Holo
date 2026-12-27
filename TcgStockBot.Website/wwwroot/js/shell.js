@@ -10,9 +10,10 @@ const VIEWS = [
   { id: "radar", label: "Deals", icon: "radar", key: "2" },
   { id: "releases", label: "Releases", icon: "calendar", key: "3" },
   { id: "watching", label: "Watching", icon: "eye", key: "4", section: "Bot" },
-  { id: "alerts", label: "Alerts", icon: "bell", key: "5" },
-  { id: "stores", label: "Stores", icon: "store", key: "6" },
-  { id: "settings", label: "Settings", icon: "sliders", key: "7" },
+  { id: "decide", label: "You decide", icon: "choice", key: "5" },
+  { id: "alerts", label: "Alerts", icon: "bell", key: "6" },
+  { id: "stores", label: "Stores", icon: "store", key: "7" },
+  { id: "settings", label: "Settings", icon: "sliders", key: "8" },
 ];
 
 /** Routes that are not in the menu: they light up their parent entry. */
@@ -29,7 +30,7 @@ const OLD_ROUTES = {
 };
 
 /** Routes re-rendered by the poll; the others hold forms and only render on navigation. */
-const LIVE_VIEWS = new Set(["radar", "watching", "watched", "alerts", "stores"]);
+const LIVE_VIEWS = new Set(["radar", "watching", "watched", "decide", "alerts", "stores"]);
 
 function parseHash() {
   const match = location.hash.match(/^#\/([\w-]+)(?:\/(.*))?$/);
@@ -88,6 +89,7 @@ function navCount(id) {
     return offers.length ? [offers.length, offers.some((offer) => offer.isNew) ? "accent" : ""] : null;
   }
   if (id === "watching") return state.tasks ? [state.tasks.length, ""] : null;
+  if (id === "decide") { const count = state.monitor ? doubts().length : 0; return count ? [count, "accent"] : null; }
   if (id === "alerts") { const today = alertsToday(); return today > 0 ? [today, "accent"] : null; }
   if (id === "stores") return state.stores ? [enabledStores().length, ""] : null;
   if (id === "releases") {
@@ -105,7 +107,7 @@ function renderNav() {
       item.section ? h("div", { class: "nav-section" }, item.section) : null,
       h("a", { href: routeHash(item.id), class: activeMenu() === item.id ? "on" : "", "aria-current": activeMenu() === item.id ? "page" : null },
         icon(item.icon), h("span", { class: "nav-label" }, item.label),
-        count ? h("span", { class: `nav-count ${count[1]}`, title: item.id === "alerts" ? "Alerts today" : item.id === "releases" ? "Pre-orders open" : item.id === "radar" ? "Offers at your price" : null }, count[0]) : null,
+        count ? h("span", { class: `nav-count ${count[1]}`, title: item.id === "alerts" ? "Alerts today" : item.id === "releases" ? "Pre-orders open" : item.id === "radar" ? "Offers at your price" : item.id === "decide" ? "Waiting for your answer" : null }, count[0]) : null,
         h("kbd", { class: "nav-key" }, item.key)),
     ];
   }).filter(Boolean));

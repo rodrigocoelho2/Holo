@@ -114,6 +114,35 @@ internal sealed class BotActivity(TimeProvider timeProvider)
     }
 
     /// <summary>
+    /// The last search of each task on each store.
+    /// </summary>
+    /// <returns>The searches.</returns>
+    public IReadOnlyList<SearchReportDTO> Searches()
+    {
+        lock (_lock)
+        {
+            return [.. _searches.Values];
+        }
+    }
+
+    /// <summary>
+    /// Puts a search judged again in the place of the old one, unless the bot has searched again meanwhile.
+    /// </summary>
+    /// <param name="report">The search as it was.</param>
+    /// <param name="refreshed">The search judged again.</param>
+    public void Replace(SearchReportDTO report, SearchReportDTO refreshed)
+    {
+        lock (_lock)
+        {
+            var key = StockAlert.SearchKey(report.StoreName, report.StockTaskId);
+            if (ReferenceEquals(_searches.GetValueOrDefault(key), report))
+            {
+                _searches[key] = refreshed;
+            }
+        }
+    }
+
+    /// <summary>
     /// Returns a consistent copy of the current state.
     /// </summary>
     /// <param name="paused">The persisted pause flag.</param>

@@ -150,6 +150,8 @@ public sealed class ProductMatcherTests(ITestOutputHelper output)
         Assert.Equal(MatchOutcome.NotThis, Judge("pkm-etb", "Other", "Chaos Rising ETB Mystery (EN)", "https://other.example/x", words));
         Assert.Equal(MatchOutcome.OtherKind, Judge("pkm-booster-display", "Other", "Chaos Rising ETB Mystery (EN)", "https://other.example/x", words));   // only for its watch
 
+        Assert.Equal(MatchOutcome.OtherKind, Judge("pkm-etb", "Shop", title, "https://shop.example/p", right));               // right, but not an ETB
+
         right.UndoneAt = DateTimeOffset.UtcNow;
         Assert.Equal(MatchOutcome.Review, Judge("pkm-booster-display", "Shop", title, "https://shop.example/p", right));
     }

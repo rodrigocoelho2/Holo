@@ -24,6 +24,7 @@ function openTaskDrawer(task, isCopy = false) {
     priceRule: task?.priceRule || (task ? "MaxPrice" : "Msrp"),
     tolerance: task?.msrpTolerancePercent ?? 10,
     kinds: new Set(task?.kinds || []),
+    setIds: new Set(task?.setIds || []),
   };
   if (isNew && !draft.id && draft.name) draft.id = slugify(draft.name);
   const errors = h("div", {});
@@ -31,6 +32,7 @@ function openTaskDrawer(task, isCopy = false) {
   idInput.addEventListener("input", () => { idInput.dataset.touched = "1"; });
 
   const stores = state.stores.filter((store) => store.platform !== "Manual");
+  const setBox = h("div", {}, setPicker(draft.game, draft.setIds, () => {}));
   const body = [
     drawerSection("Product",
       h("div", { class: "fields" },
@@ -38,17 +40,18 @@ function openTaskDrawer(task, isCopy = false) {
           draft.name = value;
           if (isNew && !idInput.dataset.touched) { draft.id = slugify(value); idInput.value = draft.id; }
         }, { placeholder: "e.g. Perfect Order ETB" }), null, true),
-        field("Game", h("select", { onchange: (event) => { draft.game = event.target.value; } },
+        field("Game", h("select", { onchange: (event) => { draft.game = event.target.value; draft.setIds.clear(); setBox.replaceChildren(setPicker(draft.game, draft.setIds, () => {})); } },
           Object.entries(GAMES).map(([value, label]) => h("option", { value, selected: draft.game === value }, label)))),
         field("Language", segmented(Object.entries(TASK_LANGUAGES).map(([key, [, label]]) => [key, label]), draft.language, (value) => { draft.language = value; }, "Product language"),
           "Japanese: only alerts when the title says JP / Japanese."),
         field("Search text", textInput(draft.searchQuery, (value) => { draft.searchQuery = value; }, { placeholder: "elite trainer box" }),
           "What is typed in each store's search. Skip “pokemon”: some stores leave it out of titles.", true),
         field("Must have all", keywordEditor(draft.requiredKeywords, "accent", () => {}, "Must have all"),
-          "All of them must be in the title. Alternatives with | (booster box|booster display = either) and * for the start of a word (op* matches OP-15 and OP10).", true),
-        field("Ignore if it has", keywordEditor(draft.excludedKeywords, "red", () => {}, "Ignore if it has"), "None of them may be in the title. | and * work here too.", true),
+          "Optional: game, set and type are recognised by themselves. All of them must be in the title. Alternatives with | (booster box|booster display = either) and * for the start of a word (op* matches OP-15 and OP10).", true),
+        field("Ignore if it has", keywordEditor(draft.excludedKeywords, "red", () => {}, "Ignore if it has"), "Optional: accessories, single cards and other languages are already left out. | and * work here too.", true),
         field("Id", idInput, isNew ? "Internal identifier (can't change later)." : "Can't be changed."))),
     priceSection(draft),
+    drawerSection("Sets", h("p", { class: "muted small" }, "A translated name counts as the same set."), setBox),
     drawerSection("Product types",
       h("p", { class: "muted small" }, "To watch a whole set but only some types (e.g. ETB and Booster Bundle, no loose boosters). None ticked = all."),
       h("div", { class: "store-picks" }, state.msrp.kinds.filter((kind) => kind.code !== "other").map((kind) => {
@@ -99,6 +102,7 @@ function openTaskDrawer(task, isCopy = false) {
         priceRule: draft.priceRule,
         msrpTolerancePercent: Number(draft.tolerance) || 0,
         kinds: [...draft.kinds],
+        setIds: [...draft.setIds],
         language: draft.language,
         game: draft.game,
       });
@@ -166,7 +170,7 @@ function taskToJson(task) {
   return {
     id: task.id, name: task.name, enabled: task.enabled, storeNames: task.storeNames || [], searchQuery: task.searchQuery,
     requiredKeywords: task.requiredKeywords || [], excludedKeywords: task.excludedKeywords || [], maxPrice: task.maxPrice, language: task.language,
-    game: task.game || "Pokemon", priceRule: task.priceRule || "MaxPrice", msrpTolerancePercent: task.msrpTolerancePercent ?? 10, kinds: task.kinds || [],
+    game: task.game || "Pokemon", priceRule: task.priceRule || "MaxPrice", msrpTolerancePercent: task.msrpTolerancePercent ?? 10, kinds: task.kinds || [], setIds: task.setIds || [],
   };
 }
 
@@ -201,6 +205,7 @@ function normalizeImportedTask(raw) {
     priceRule: String(raw.priceRule ?? "MaxPrice").toLowerCase() === "msrp" ? "Msrp" : "MaxPrice",
     msrpTolerancePercent: Number(raw.msrpTolerancePercent ?? 10) || 0,
     kinds: list(raw.kinds),
+    setIds: list(raw.setIds),
   };
 }
 

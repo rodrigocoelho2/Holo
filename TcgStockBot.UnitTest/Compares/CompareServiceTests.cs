@@ -243,7 +243,7 @@ public sealed class CompareServiceTests : IDisposable
     [Fact]
     public async Task UnknownSet_IsGroupedByItsTask()
     {
-        await _history.RecordAsync([Seen("Loja A", "Delta Reign Elite Trainer Box", 59.99m, task: "pkm-etb")]);
+        await _history.RecordAsync([Seen("Loja A", "Aurora Skies Elite Trainer Box", 59.99m, task: "pkm-etb")]);
 
         var group = Assert.Single(await ListAsync());
 
@@ -266,7 +266,8 @@ public sealed class CompareServiceTests : IDisposable
         var groups = await ListAsync();
 
         var delta = Assert.Single(groups, static group => group.SetName == "Delta Reign");
-        Assert.Equal("set:rel-r1|etb|", delta.Key);
+        Assert.Equal("set:pkm-delta-reign|etb|", delta.Key);
+        Assert.Equal(delta.Key, (await _service.GetAsync("set:rel-r1|etb|")).Result!.Key);   // links from before the set was built in
         Assert.Equal(new DateOnly(2026, 11, 13), delta.ReleaseDate);
         Assert.Equal("set:pkm-me05|etb|", Assert.Single(groups, static group => group.SetName == "Pitch Black").Key);
     }

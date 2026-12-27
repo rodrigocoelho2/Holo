@@ -207,6 +207,7 @@ internal static class TcgStockBotStartup
         services.AddSingleton<CycleScheduler>();
         services.AddSingleton<IStockCheckService, StockCheckService>();
         services.AddSingleton<IMonitorService, MonitorService>();
+        services.AddSingleton<IVerdictRefresher, VerdictRefresher>();
         services.AddHostedService<StockMonitorWorker>();
         services.AddHostedService<DailySummaryWorker>();
 

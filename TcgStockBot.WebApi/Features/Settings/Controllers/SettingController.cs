@@ -6,6 +6,7 @@ using Swashbuckle.AspNetCore.Annotations;
 using TcgStockBot.Library.Validation;
 using TcgStockBot.WebApi.Extensions.Mvc;
 using TcgStockBot.WebApi.Extensions.Services;
+using TcgStockBot.WebApi.Features.Monitors.Services;
 using TcgStockBot.WebApi.Features.Settings.Models.DTOs;
 using TcgStockBot.WebApi.Features.Settings.Services;
 
@@ -16,6 +17,7 @@ namespace TcgStockBot.WebApi.Features.Settings.Controllers;
 /// </summary>
 /// <param name="logger">Logger.</param>
 /// <param name="settingService">Settings business logic.</param>
+/// <param name="verdictRefresher">Judges the last results again.</param>
 [Authorize]
 [Route("setting")]
 [ApiController]
@@ -26,10 +28,12 @@ namespace TcgStockBot.WebApi.Features.Settings.Controllers;
 [ProducesResponseType((int)HttpStatusCode.Unauthorized)]
 internal sealed class SettingController(
     ILogger<SettingController> logger,
-    ISettingService settingService) : InternalControllerBase
+    ISettingService settingService,
+    IVerdictRefresher verdictRefresher) : InternalControllerBase
 {
     private readonly ILogger<SettingController> _logger = logger;
     private readonly ISettingService _settingService = settingService;
+    private readonly IVerdictRefresher _verdictRefresher = verdictRefresher;
 
     /// <summary>
     /// Gets the settings.
@@ -61,6 +65,7 @@ internal sealed class SettingController(
             _logger.LogInformation("SettingSave [PollIntervalSeconds={PollIntervalSeconds}]", item.PollIntervalSeconds);
 
         var apiResponse = await _settingService.SaveAsync(item);
+        await _verdictRefresher.RefreshAsync();
         return apiResponse.ToActionResult();
     }
 }

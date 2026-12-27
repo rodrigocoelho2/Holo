@@ -14,6 +14,7 @@ RENDERERS.settings = function viewSettings() {
     autoDisable: settings.autoDisableAfterFailures,
     summary: Boolean(settings.dailySummaryEnabled),
     summaryHour: settings.dailySummaryHour ?? 9,
+    localSetNames: settings.localSetNames || "Ask",
   };
   const errors = h("div", {});
 
@@ -28,6 +29,7 @@ RENDERERS.settings = function viewSettings() {
         autoDisableAfterFailures: draft.autoDisable,
         dailySummaryEnabled: draft.summary,
         dailySummaryHour: draft.summaryHour,
+        localSetNames: draft.localSetNames,
       });
       toast("Settings saved", "success");
     } catch (error) {
@@ -55,6 +57,13 @@ RENDERERS.settings = function viewSettings() {
         field("User-Agent", textInput(draft.userAgent, (value) => { draft.userAgent = value; }, { class: "mono" }), "How the bot introduces itself to stores. Keep it honest.", true)),
       errors,
       h("div", { class: "card-actions" }, button("Save changes", { kind: "primary", onClick: save }))),
+    h("section", { class: "card settings-card", "aria-labelledby": "matching-h" },
+      h("h2", { id: "matching-h" }, "Matching"),
+      h("div", { class: "setting-row" },
+        h("div", {}, h("strong", {}, "Spanish set name, no language"),
+          h("div", { class: "muted small" }, "“Booster Box Oscuridad Absoluta” may be English or Spanish. A title that says Spanish stays hidden, and one that says English always counts. Saved with “Save changes”.")),
+        segmented([["Ask", "Ask me"], ["Show", "Take as English"], ["Hide", "Hide"]], draft.localSetNames, (value) => { draft.localSetNames = value; }, "Spanish set name with no language")),
+      h("div", { class: "card-actions" }, linkButton("What you taught", routeHash("decide"), { kind: "ghost" }))),
     channelsCard(),
     h("section", { class: "card settings-card", "aria-labelledby": "summary-h" },
       h("h2", { id: "summary-h" }, "Daily summary"),

@@ -179,6 +179,7 @@ async function start() {
     state.lastCycleAt = state.monitor.lastCycle?.finishedAt || null;
     state.msrp = await api("/msrp/list").catch(() => ({ kinds: [], entries: [] }));
     state.releases = await api("/release/list").catch(() => null);
+    loadSets();
   } catch (error) {
     document.getElementById("view").replaceChildren(h("div", { class: "card soft" }, emptyState("alert", "Could not connect to the bot", `${error.message} — trying again…`)));
     setTimeout(start, 3000);

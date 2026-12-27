@@ -67,6 +67,9 @@ const state = {
   radarKind: "all",                                     // Radar: kind filter of "Still available"
   radarSort: readPreference("radarSort", "recent"),     // recent | cheap | msrp
   productGroup: readPreference("productGroup", "kind"), // product page: results by kind or by store
+  sets: null,                                           // every set, the learned ones included (from /set/list)
+  lessons: null,                                        // what was taught (from /lesson/list)
+  decideTab: "doubts",                                  // You decide: doubts | taught | sets
   lastCycleAt: null,
   renderedSignature: "",
 };
@@ -113,6 +116,7 @@ const ICONS = {
   calendar: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
   send: "M21 3L3 10.5l7 2.5 2.5 7zM10 13l11-10",
   logout: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11",
+  choice: "M12 3v18M6 8l-4 4 4 4M18 8l4 4-4 4",
   forge: "M4 13h16v1.5a2 2 0 0 1-2 2h-3l-1 2.5h2.5V21h-9v-2h2.5l-1-2.5H7a3 3 0 0 1-3-3zM9 10l1-6h6l-1 6",
 };
 
@@ -216,6 +220,7 @@ async function api(path, options = {}) {
     location.href = `/sign-in?returnUrl=${encodeURIComponent(`/${location.hash}`)}`;
     throw new ApiError(["Your session ended. Please sign in again."]);
   }
+  if (response.status === 403) throw new ApiError(["Only the admin account can do that."]);
   if (!response.ok || !result) {
     throw new ApiError([result?.title || `Error ${response.status}`]);
   }
@@ -305,12 +310,13 @@ const OUTCOMES = {
   OtherKind: ["Type you don't watch", "plain"],
   NoMsrp: ["No MSRP for this type", "amber"],
   OtherGame: ["Another game", "plain"],
+  OtherSet: ["Another set", "plain"],
+  NotAProduct: ["Not a sealed product", "plain"],
+  Review: ["You decide", "amber"],
+  NotThis: ["You said not this", "plain"],
 };
 
 const isMatch = (outcome) => outcome === "Match" || outcome === "MatchLanguageToConfirm";
-
-/** "Not this product": the store's search returned something unrelated. */
-const isIrrelevant = (listing) => listing.outcome === "MissingKeyword" || listing.outcome === "OtherGame";
 
 /** Outcomes of products a task recognises: only these have a price history. */
 const TRACKED_OUTCOMES = new Set(["Match", "MatchLanguageToConfirm", "LanguageUnknown", "OutOfStock", "NoPrice", "AboveMaxPrice", "NoMsrp"]);
