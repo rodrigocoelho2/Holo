@@ -29,6 +29,14 @@ internal static class TcgStockBotWebsiteStartup
 
         services.AddTcgStockBotClient(configuration);
 
+        // Data, scripts and styles only: the pages carry the anti-forgery token, and compressing a secret next to text that a
+        // visitor can choose helps to guess it.
+        services.AddResponseCompression(static options =>
+        {
+            options.EnableForHttps = true;
+            options.MimeTypes = ["application/json", "text/css", "text/javascript", "application/javascript", "image/svg+xml", "application/manifest+json"];
+        });
+
         // Behind a reverse proxy (Nginx Proxy Manager, Cloudflare) the request arrives as plain HTTP: take the real scheme
         // and client from X-Forwarded-Proto / X-Forwarded-For, so links and the login cookie are HTTPS. The proxy runs in
         // another container, so its address is not known in advance; only the last hop is read.
@@ -50,6 +58,8 @@ internal static class TcgStockBotWebsiteStartup
     public static WebApplication UseTcgStockBotWebsite(this WebApplication app)
     {
         app.UseForwardedHeaders();
+        app.UseSecurityHeaders();
+        app.UseResponseCompression();
 
         var contentTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
         contentTypes.Mappings[".webmanifest"] = "application/manifest+json";

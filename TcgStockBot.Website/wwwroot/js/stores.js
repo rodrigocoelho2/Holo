@@ -57,6 +57,7 @@ RENDERERS.stores = function viewStores() {
   return [
     pageHead("Stores", "Portuguese and Spanish stores the bot searches, and how well each one is answering.", [
       storesMenu(),
+      button("Shipping", { iconName: "box", onClick: openShippingDrawer }),
       linkButton("Test a store", routeHash("test-store"), { iconName: "flask" }),
       button("Add store", { iconName: "plus", kind: "primary", onClick: () => openStoreDrawer(null) }),
     ]),
@@ -114,6 +115,42 @@ function storeShippingText(store) {
   if (store.shippingCost === null || store.shippingCost === undefined) return h("span", { class: "muted" }, "not set");
   if (store.shippingCost === 0) return "Always free";
   return store.freeShippingFrom > 0 ? `${money(store.shippingCost)} · free from ${money(store.freeShippingFrom)}` : money(store.shippingCost);
+}
+
+/** Every store that is on, with its shipping: fill in what is known, the rest stays "not set". */
+function openShippingDrawer() {
+  const stores = enabledStores().filter((store) => store.platform !== "Manual").sort((a, b) => a.name.localeCompare(b.name, "en"));
+  const drafts = new Map(stores.map((store) => [store.name, { cost: store.shippingCost ?? "", from: store.freeShippingFrom ?? "" }]));
+  const number = (value) => (String(value).trim() === "" ? null : Number(String(value).replace(",", ".")));
+  const input = (store, key, label) => h("input", {
+    type: "text", inputmode: "decimal", class: "mono", value: drafts.get(store.name)[key], placeholder: "—", "aria-label": `${label}, ${store.name}`,
+    oninput: (event) => { drafts.get(store.name)[key] = event.target.value; },
+  });
+  const save = async () => {
+    const changed = stores.filter((store) => number(drafts.get(store.name).cost) !== (store.shippingCost ?? null) || number(drafts.get(store.name).from) !== (store.freeShippingFrom ?? null));
+    const wrong = changed.find((store) => [drafts.get(store.name).cost, drafts.get(store.name).from].some((value) => Number.isNaN(number(value))));
+    if (wrong) { toast(`${wrong.name}: write the amounts as numbers.`, "error"); return; }
+    const failed = [];
+    for (const store of changed) {
+      try {
+        await post("/store/save", { ...storeToSaveRequest(store, store.name), shippingCost: number(drafts.get(store.name).cost), freeShippingFrom: number(drafts.get(store.name).from) });
+      } catch (error) {
+        failed.push(`${store.name}: ${errorText(error)}`);
+      }
+    }
+    await reloadConfiguration();
+    if (failed.length) { toast(failed.join(" · "), "error"); return; }
+    closeDrawer();
+    toast(changed.length ? `Shipping saved for ${changed.length} ${changed.length === 1 ? "store" : "stores"}` : "Nothing changed", "success");
+  };
+  openDrawer({
+    title: "Shipping",
+    subtitle: "What one order costs to ship to you. Empty = not set; 0 = always free.",
+    body: h("div", { class: "shipping-table" },
+      h("div", { class: "shipping-row head", "aria-hidden": "true" }, h("span", {}, "Store"), h("span", {}, "Shipping €"), h("span", {}, "Free from €")),
+      stores.map((store) => h("div", { class: "shipping-row" }, h("strong", {}, store.name), input(store, "cost", "Shipping in euros"), input(store, "from", "Free shipping from, in euros")))),
+    footer: [button("Cancel", { kind: "ghost", onClick: closeDrawer }), button("Save", { iconName: "check", kind: "primary", onClick: save })],
+  });
 }
 
 function storeCard(store, health) {

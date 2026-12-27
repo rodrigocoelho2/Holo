@@ -47,6 +47,7 @@ const state = {
   catalogStock: readPreference("catalogStock", false),
   catalogSort: readPreference("catalogSort", "newest"),  // newest | cheap | stores | drop | name
   catalogShown: 48,
+  catalogOld: false,                                    // Products: also the ones no store has shown for days
   catalogSet: null,                                     // Products: only one set (from a release card), or null
   ficha: null,                                          // the open product page (from /compare/get)
   fichaPeriod: readPreference("fichaPeriod", "90"),     // 7 | 30 | 90 | 180 | 365 | all
@@ -68,6 +69,7 @@ const state = {
   radarSort: readPreference("radarSort", "recent"),     // recent | cheap | msrp
   productGroup: readPreference("productGroup", "kind"), // product page: results by kind or by store
   sets: null,                                           // every set, the learned ones included (from /set/list)
+  targets: [],                                          // the prices to wait for (from /target/list)
   lessons: null,                                        // what was taught (from /lesson/list)
   decideTab: "doubts",                                  // You decide: doubts | taught | sets
   lastCycleAt: null,
@@ -496,14 +498,13 @@ function shippingFor(storeName, price) {
   return store.shippingCost;
 }
 
-/** The price with shipping (the price alone when the shipping is not known). */
+/** The price with shipping. When the shipping is not known it is the price alone, and the page says "shipping not set". */
 const totalPrice = (storeName, price) => (price === null || price === undefined ? null : price + (shippingFor(storeName, price) ?? 0));
 
 /** "+ €4.99 shipping" / "Free shipping" / null. */
 function shippingText(storeName, price) {
   const shipping = shippingFor(storeName, price);
-  if (shipping === null) return null;
-  return shipping === 0 ? "Free shipping" : `+ ${money(shipping)} shipping`;
+  return shipping === null ? "shipping not set" : shipping === 0 ? "Free shipping" : `+ ${money(shipping)} shipping`;
 }
 
 function storesForTask(task) {

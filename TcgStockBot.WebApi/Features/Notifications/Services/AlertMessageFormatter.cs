@@ -57,6 +57,11 @@ internal static class AlertMessageFormatter
                 .Append('\n').Append(alert.Listing.StoreName).Append(" · ").Append(PriceLine(alert))
                 .Append('\n').Append(alert.Listing.Url.AbsoluteUri);
 
+            if (AlsoAt(alert) is { Length: > 0 } alsoAt)
+            {
+                text.Append('\n').Append(alsoAt);
+            }
+
             if (alert.Listing.PreOrder)
             {
                 text.Append('\n').Append(PreOrderNote);
@@ -84,6 +89,7 @@ internal static class AlertMessageFormatter
     public static string Text(IReadOnlyList<StockAlert> alerts) =>
         string.Join(Environment.NewLine + Environment.NewLine, alerts.Select(alert =>
             $"{alert.Listing.Title}{Environment.NewLine}{alert.Listing.StoreName} — {PriceLine(alert)}{Environment.NewLine}{alert.Listing.Url}"
+            + (AlsoAt(alert) is { Length: > 0 } alsoAt ? Environment.NewLine + alsoAt : string.Empty)
             + (alert.Listing.PreOrder ? Environment.NewLine + PreOrderNote : string.Empty)
             + (alert.LanguageToConfirm ? Environment.NewLine + LanguageWarning : string.Empty)));
 
@@ -101,6 +107,11 @@ internal static class AlertMessageFormatter
             html.Append("<li><p><b>").Append(WebUtility.HtmlEncode(listing.Title)).Append("</b><br/>")
                 .Append(WebUtility.HtmlEncode(listing.StoreName)).Append(" — ").Append(WebUtility.HtmlEncode(PriceLine(alert))).Append("<br/>")
                 .Append("Watching: ").Append(WebUtility.HtmlEncode(alert.StockTaskName)).Append("<br/>");
+
+            if (AlsoAt(alert) is { Length: > 0 } alsoAt)
+            {
+                html.Append(WebUtility.HtmlEncode(alsoAt)).Append("<br/>");
+            }
 
             if (listing.PreOrder)
             {
@@ -144,6 +155,11 @@ internal static class AlertMessageFormatter
                 .Append("\n").Append(WebUtility.HtmlEncode(listing.StoreName)).Append(" · ").Append(WebUtility.HtmlEncode(PriceLine(alert)))
                 .Append("\n<a href=\"").Append(WebUtility.HtmlEncode(listing.Url.AbsoluteUri)).Append("\">Open in the store →</a>");
 
+            if (AlsoAt(alert) is { Length: > 0 } alsoAt)
+            {
+                text.Append("\n").Append(WebUtility.HtmlEncode(alsoAt));
+            }
+
             if (listing.PreOrder)
             {
                 text.Append("\n<i>").Append(WebUtility.HtmlEncode(PreOrderNote)).Append("</i>");
@@ -176,6 +192,11 @@ internal static class AlertMessageFormatter
             : listing.PreOrder ? $"🕒 Pre-order · {Price(listing.Price)}"
             : $"🟢 In stock · {Price(listing.Price)}";
         var body = new StringBuilder(listing.Title).Append('\n').Append(listing.StoreName).Append(" · ").Append(PriceLine(alert));
+        if (AlsoAt(alert) is { Length: > 0 } alsoAt)
+        {
+            body.Append('\n').Append(alsoAt);
+        }
+
         if (alert.LanguageToConfirm)
         {
             body.Append('\n').Append("⚠️ Check the language on the page.");
@@ -193,7 +214,22 @@ internal static class AlertMessageFormatter
 
     private static string PriceLine(StockAlert alert) => (alert.IsPriceDrop
         ? $"🔻 {Price(alert.Listing.Price)} (was {Price(alert.PreviousPrice)})"
-        : Price(alert.Listing.Price)) + ShippingPart(alert) + MsrpPart(alert);
+        : Price(alert.Listing.Price)) + ShippingPart(alert) + MsrpPart(alert) + TargetPart(alert);
+
+    /// <summary>" · the €55.00 you wanted", or nothing.</summary>
+    private static string TargetPart(StockAlert alert) => alert.Target is null ? string.Empty : $" · the {Price(alert.Target)} you wanted";
+
+    /// <summary>"Also at PsyDeck €72.00, Brokards €75.00 +2", or nothing.</summary>
+    internal static string AlsoAt(StockAlert alert)
+    {
+        const int shown = 3;
+        if (alert.AlsoAt is not { Count: > 0 } others)
+        {
+            return string.Empty;
+        }
+
+        return $"Also at {string.Join(", ", others.Take(shown).Select(static other => $"{other.StoreName} {Price(other.Price)}"))}{(others.Count > shown ? $" +{others.Count - shown}" : string.Empty)}";
+    }
 
     /// <summary>" + €4.99 shipping", " · free shipping" or empty when the store's shipping is not known.</summary>
     internal static string ShippingPart(StockAlert alert) => alert.Shipping switch

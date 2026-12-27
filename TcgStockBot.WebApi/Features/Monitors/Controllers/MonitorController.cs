@@ -34,16 +34,17 @@ internal sealed class MonitorController(
     /// <summary>
     /// Gets what the bot is doing right now.
     /// </summary>
+    /// <param name="since">The version the caller already has: only what changed since is returned.</param>
     /// <returns>The monitor state.</returns>
     [HttpGet]
     [ProducesResponseType<MonitorDTO>((int)HttpStatusCode.OK)]
     [SwaggerOperation(Summary = "MonitorGet", OperationId = "MonitorGet")]
-    public async Task<ActionResult<MonitorDTO>> MonitorGetAsync()
+    public async Task<ActionResult<MonitorDTO>> MonitorGetAsync(long? since = null)
     {
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("MonitorGet");
 
-        var apiResponse = await _monitorService.GetAsync();
+        var apiResponse = await _monitorService.GetAsync(since);
         return apiResponse.ToActionResult();
     }
 

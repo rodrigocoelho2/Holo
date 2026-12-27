@@ -14,7 +14,12 @@ internal sealed class BotActivity(TimeProvider timeProvider)
     private const int MaxCycles = 100;
 
     private readonly Lock _lock = new();
-    private readonly Dictionary<string, SearchReportDTO> _searches = [];
+    private readonly Dictionary<string, (SearchReportDTO Report, long Version)> _searches = [];
+
+    // Starts at the time of the start, so a version from before a restart is never taken for one of this run.
+    private readonly long _firstVersion = timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+    private long _version = timeProvider.GetUtcNow().ToUnixTimeMilliseconds() + 1;
+    private long _eventsVersion;
     private readonly LinkedList<ActivityEventDTO> _events = new();
     private readonly LinkedList<CycleSummaryDTO> _cycles = new();
     private DateTimeOffset? _currentCycleStartedAt;
@@ -75,7 +80,7 @@ internal sealed class BotActivity(TimeProvider timeProvider)
     {
         lock (_lock)
         {
-            _searches[StockAlert.SearchKey(report.StoreName, report.StockTaskId)] = report;
+            _searches[StockAlert.SearchKey(report.StoreName, report.StockTaskId)] = (report, ++_version);
         }
 
         if (!report.Succeeded)
@@ -110,6 +115,8 @@ internal sealed class BotActivity(TimeProvider timeProvider)
             {
                 _events.RemoveLast();
             }
+
+            _eventsVersion = ++_version;
         }
     }
 
@@ -121,7 +128,7 @@ internal sealed class BotActivity(TimeProvider timeProvider)
     {
         lock (_lock)
         {
-            return [.. _searches.Values];
+            return [.. _searches.Values.Select(static search => search.Report)];
         }
     }
 
@@ -135,32 +142,37 @@ internal sealed class BotActivity(TimeProvider timeProvider)
         lock (_lock)
         {
             var key = StockAlert.SearchKey(report.StoreName, report.StockTaskId);
-            if (ReferenceEquals(_searches.GetValueOrDefault(key), report))
+            if (_searches.TryGetValue(key, out var current) && ReferenceEquals(current.Report, report))
             {
-                _searches[key] = refreshed;
+                _searches[key] = (refreshed, ++_version);
             }
         }
     }
 
     /// <summary>
-    /// Returns a consistent copy of the current state.
+    /// The state for the dashboard: everything, or only what changed since a version it already has.
     /// </summary>
-    /// <param name="paused">The persisted pause flag.</param>
+    /// <param name="paused">Whether the bot is paused.</param>
+    /// <param name="since">The version the dashboard has; null, or one from before a restart, gets everything.</param>
     /// <returns>The state.</returns>
-    public MonitorDTO Snapshot(bool paused)
+    public MonitorDTO Snapshot(bool paused, long? since = null)
     {
         lock (_lock)
         {
+            var known = since >= _firstVersion && since <= _version ? since.Value : 0;
+            var newEvents = _eventsVersion > known;
             return new MonitorDTO
             {
+                Version = _version,
+                IsPartial = known > 0,
                 Paused = paused,
                 IsChecking = _currentCycleStartedAt is not null,
                 CurrentCycleStartedAt = _currentCycleStartedAt,
                 NextCheckAt = _nextCheckAt,
                 LastCycle = _cycles.First?.Value,
-                RecentCycles = [.. _cycles],
-                Searches = [.. _searches.Values],
-                Events = [.. _events],
+                RecentCycles = newEvents ? [.. _cycles] : null,   // every cycle that ends writes an event
+                Searches = [.. _searches.Values.Where(search => search.Version > known).Select(static search => search.Report)],
+                Events = newEvents ? [.. _events] : null,
             };
         }
     }

@@ -30,6 +30,35 @@ public sealed class AlertServiceTests : IDisposable
         Assert.Empty(await _service.SelectNewAlertsAsync([Alert()], searched));   // already known
     }
 
+    private static StockAlert Offer(string store, decimal price, decimal? shipping = null) =>
+        Alert(store) with { Listing = Alert(store).Listing with { Price = price }, Shipping = shipping, ProductKey = "set:pkm-me05|etb|" };
+
+    [Fact]
+    public async Task SameProductInAnotherStore_AlertsOnlyWhenItIsCheaper_WithShipping()
+    {
+        Assert.Single(await _service.SelectNewAlertsAsync([Offer("A", 70m, 5m)], Searched(("A", "etb"))));
+        Assert.Empty(await _service.SelectNewAlertsAsync([Offer("B", 80m)], Searched(("B", "etb"))));
+        Assert.Empty(await _service.SelectNewAlertsAsync([Offer("C", 72m, 6m)], Searched(("C", "etb"))));       // 78 at home
+
+        Assert.Empty(await _service.SelectNewAlertsAsync([Offer("E", 74m, 0m)], Searched(("E", "etb"))));       // a euro less, minutes later: no news
+        await _service.SelectNewAlertsAsync([], Searched(("E", "etb")));
+
+        var cheaper = Assert.Single(await _service.SelectNewAlertsAsync([Offer("D", 70m, 0m)], Searched(("D", "etb"))));   // 70 at home, well under 75
+        Assert.Equal(["A", "C", "B"], cheaper.AlsoAt!.Select(static offer => offer.StoreName));
+
+        // Sold out everywhere, and back in one store: news again.
+        await _service.SelectNewAlertsAsync([], Searched(("A", "etb"), ("B", "etb"), ("C", "etb"), ("D", "etb")));
+        Assert.Single(await _service.SelectNewAlertsAsync([Offer("B", 80m)], Searched(("B", "etb"))));
+    }
+
+    [Fact]
+    public async Task AlertThatCouldNotBeWrittenDown_AlertsAgain()
+    {
+        await Assert.ThrowsAsync<IOException>(() => _service.SelectNewAlertsAsync([Alert()], Searched(("Shop", "etb")), null, static _ => throw new IOException("disk full")));
+
+        Assert.Single(await _service.SelectNewAlertsAsync([Alert()], Searched(("Shop", "etb"))));
+    }
+
     [Fact]
     public async Task SameMatchTwice_AlertsOnlyOnce()
     {

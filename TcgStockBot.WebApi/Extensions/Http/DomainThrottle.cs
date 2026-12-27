@@ -15,6 +15,13 @@ internal sealed class DomainThrottle(IOptionsMonitor<OutboundHttpOptions> option
     private readonly ConcurrentDictionary<string, HostState> _hosts = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// The gate of a domain: whoever holds it is the only one talking to it.
+    /// </summary>
+    /// <param name="host">The domain.</param>
+    /// <returns>The gate.</returns>
+    public SemaphoreSlim GateOf(string host) => _hosts.GetOrAdd(host, static _ => new HostState()).Gate;
+
+    /// <summary>
     /// Waits until the host may be asked. The slot is reserved before waiting, so concurrent callers queue up in order.
     /// </summary>
     /// <param name="host">The target host.</param>
@@ -92,6 +99,8 @@ internal sealed class DomainThrottle(IOptionsMonitor<OutboundHttpOptions> option
 
     private sealed class HostState
     {
+        public SemaphoreSlim Gate { get; } = new(1, 1);
+
         public DateTimeOffset NextAllowed { get; set; } = DateTimeOffset.MinValue;
     }
 }

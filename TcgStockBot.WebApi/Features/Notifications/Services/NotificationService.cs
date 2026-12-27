@@ -94,8 +94,38 @@ internal sealed class NotificationService(
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<string>> NotifyAsync(IReadOnlyList<StockAlert> alerts, CancellationToken cancellationToken) =>
-        SendToEveryChannelAsync(notifier => notifier.SendAsync(alerts, cancellationToken), cancellationToken);
+    public IReadOnlyList<NotificationChannel> Channels =>
+        [.. _notifiers.Where(static notifier => notifier.IsEnabled).Select(static notifier => notifier.Channel).OfType<NotificationChannel>()];
+
+    /// <inheritdoc />
+    public async Task LogAsync(IReadOnlyList<StockAlert> alerts, CancellationToken cancellationToken)
+    {
+        foreach (var notifier in _notifiers.Where(static notifier => notifier.IsEnabled && notifier.Channel is null))
+        {
+            await notifier.SendAsync(alerts, cancellationToken);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> SendAsync(NotificationChannel channel, IReadOnlyList<StockAlert> alerts, CancellationToken cancellationToken)
+    {
+        var notifier = _notifiers.FirstOrDefault(candidate => candidate.Channel == channel);
+        if (notifier is null || !notifier.IsEnabled)
+        {
+            return null;
+        }
+
+        try
+        {
+            await notifier.SendAsync(alerts, cancellationToken);
+            return null;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(exception, "Notifier {Channel} failed", channel);
+            return await _globalizationHelper.TranslateAsync(nameof(TranslationKeys.NotificationFailed), channel, exception.Message);
+        }
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<string>> NotifyNoticeAsync(string subject, string text, CancellationToken cancellationToken) =>

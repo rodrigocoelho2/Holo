@@ -38,6 +38,7 @@ function reasonText({ code, detail, proof }) {
     case "Draft": return "Unfinished store page (“copy of”)";
     case "Damaged": return "The box is damaged";
     case "PriceTooLow": return `Too cheap to be a ${detail}`;
+    case "PriceFarBelow": return `Far below the usual ${money(Number(detail))}`;
     default: return code;
   }
 }

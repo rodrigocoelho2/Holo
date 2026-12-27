@@ -1,3 +1,4 @@
+using TcgStockBot.Library.Enums;
 using TcgStockBot.Library.Services;
 using TcgStockBot.WebApi.Features.Alerts.Models;
 using TcgStockBot.WebApi.Features.Notifications.Models.DTOs;
@@ -22,13 +23,25 @@ internal interface INotificationService
     /// <returns>Success, or the reason it failed.</returns>
     Task<ServiceApiResponse<string>> TestAsync(NotificationTestRequest item);
 
+    /// <summary>Gets the channels that are on.</summary>
+    IReadOnlyList<NotificationChannel> Channels { get; }
+
     /// <summary>
-    /// Delivers alerts through every enabled channel. A failing channel never stops the others.
+    /// Writes alerts to the log.
     /// </summary>
-    /// <param name="alerts">The new alerts.</param>
-    /// <param name="cancellationToken">Cancels delivery.</param>
-    /// <returns>A translated message for each channel that failed.</returns>
-    Task<IReadOnlyList<string>> NotifyAsync(IReadOnlyList<StockAlert> alerts, CancellationToken cancellationToken);
+    /// <param name="alerts">The alerts.</param>
+    /// <param name="cancellationToken">Stops when the app shuts down.</param>
+    /// <returns>The task.</returns>
+    Task LogAsync(IReadOnlyList<StockAlert> alerts, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sends alerts by one channel.
+    /// </summary>
+    /// <param name="channel">The channel.</param>
+    /// <param name="alerts">The alerts.</param>
+    /// <param name="cancellationToken">Stops when the app shuts down.</param>
+    /// <returns>Why it failed, or null when it was sent (or the channel is off by now).</returns>
+    Task<string?> SendAsync(NotificationChannel channel, IReadOnlyList<StockAlert> alerts, CancellationToken cancellationToken);
 
     /// <summary>
     /// Sends a short notice (not a stock alert) on every enabled channel.

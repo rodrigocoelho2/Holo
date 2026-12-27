@@ -273,7 +273,7 @@ account and no third-party service.
    account and its last notification. *Remove* takes a device off.
 
 The keys are created on first start and live in the data volume (`push-keys.json`, the devices in
-`push-subscriptions.json`). In `.env`, set `WebPush__Subject=mailto:your-email` (Apple asks for a valid contact);
+`push-subscriptions.json`). In `.env`, set `WebPush__Subject=mailto:your-email` (Apple refuses alerts whose contact is not a valid address, e.g. `@localhost`);
 `WebPush__Enabled=false` turns the channel off. The bot only accepts addresses from browsers' push services, and
 devices the service reports as gone are removed automatically.
 
@@ -443,6 +443,13 @@ How it works:
 
 - **In stock:** a product that passes the task (what it is, language, stock and maximum price) alerts once. It doesn't
   alert again while it stays in stock, unless the price drops.
+- **One alert per product:** the same product in several stores alerts once, for the cheapest (with shipping, when it is
+  known), and the message says where else it is. Another store alerts again only when it is cheaper.
+- **Right away:** six stores are checked at the same time (one request at a time to each) and alerts go out as each
+  store is done. If a channel fails, the alert waits in `data/outbox.json` and is tried again for up to 12 hours.
+- **Tell me at €X:** on a product's page, a price to wait for. It alerts whatever the price rule of the watch says.
+- **Absurd prices** (far below what the other stores ask, or below the MSRP) go to **You decide**.
+- **Stores that refuse the bot** (HTTP 403, 429, 468) are left alone, from 30 minutes up to 12 hours.
 - **Price drop:** a product already announced alerts again when the price drops at least 1% and €0.50 below the
   last announced price (e.g. €130 → €115). If the price goes up and comes back to the same value, it doesn't alert again.
   The message shows the old price: "🔻 €115.00 (was €130.00)".

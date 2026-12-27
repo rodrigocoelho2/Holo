@@ -12,12 +12,13 @@ namespace TcgStockBot.Website.Controllers;
 public partial class MonitorController(TcgStockBotClient apiClient) : WebsiteBaseController(apiClient)
 {
     /// <summary>Gets the live state.</summary>
+    /// <param name="since">The version the caller already has: only what changed since is returned.</param>
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpGet]
-    public async Task<IActionResult> GetAsync()
+    public async Task<IActionResult> GetAsync([FromQuery] long? since)
     {
         var model = new MonitorModel(ApiClient);
-        return Json(await model.GetAsync());
+        return Json(await model.GetAsync(since));
     }
 
     /// <summary>Asks for a check now.</summary>

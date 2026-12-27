@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using TcgStockBot.Library.Enums;
 using TcgStockBot.Library.Identity;
 using TcgStockBot.Library.Text;
@@ -39,7 +40,13 @@ internal sealed record ProductJudgement(MatchOutcome? Hidden, ProductIdentity Id
 /// <param name="msrp">The MSRP table.</param>
 /// <param name="lessons">What the owner taught.</param>
 /// <param name="localSetNames">What to do with a translated set name and no language.</param>
-internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook lessons, LocalSetNamePolicy localSetNames)
+/// <param name="usualPrices">What each product usually costs, by product key.</param>
+internal sealed class ProductMatcher(
+    SetLookup sets,
+    MsrpLookup msrp,
+    LessonBook lessons,
+    LocalSetNamePolicy localSetNames,
+    IReadOnlyDictionary<string, decimal>? usualPrices = null)
 {
     /// <summary>Below this price a listing can't be that format: usually the price of one booster, or an option of the page.</summary>
     private static readonly Dictionary<string, decimal> LowestCredible = new(StringComparer.OrdinalIgnoreCase)
@@ -49,6 +56,9 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
         ["booster-bundle"] = 15m, ["bundle"] = 20m, ["gift-bundle"] = 30m, ["deck"] = 6m, ["collection"] = 8m, ["poster-collection"] = 9m,
         ["binder-collection"] = 15m, ["tin"] = 9m, ["mini-tin"] = 5m, ["ex-box"] = 10m,
     };
+
+    /// <summary>Below this part of the usual price (or the MSRP) nobody sells the product.</summary>
+    private const decimal CrediblePart = 0.4m;
 
     /// <summary>Blisters whose title doesn't say how many boosters they have fit any task that wants blisters.</summary>
     private static readonly string[] BlisterKinds = ["checklane-blister", "blister-2", "blister-3"];
@@ -245,9 +255,19 @@ internal sealed class ProductMatcher(SetLookup sets, MsrpLookup msrp, LessonBook
         {
             doubts.Add(new MatchReason(MatchReasonCode.PriceTooLow, identity.Kind.Label));
         }
+        else if (price is > 0 && UsualPrice(task, identity) is { } usual && price < usual * CrediblePart)
+        {
+            doubts.Add(new MatchReason(MatchReasonCode.PriceFarBelow, usual.ToString("0.00", CultureInfo.InvariantCulture)));
+        }
 
         return doubts;
     }
+
+    /// <summary>What the product usually costs in the other stores, else its MSRP; null when neither is known.</summary>
+    private decimal? UsualPrice(StockTask task, ProductIdentity identity) =>
+        usualPrices is { Count: > 0 } && ProductKeys.For(task, identity, sets) is var key && ProductKeys.IsExact(key) && usualPrices.TryGetValue(key, out var usual)
+            ? usual
+            : msrp.Find(identity.Kind, identity.FullName, StockTaskRules.GameWords(task.Game))?.Price;
 
     private static bool HasOnlyLocalName(ProductIdentity identity) => identity.LocalSetName is not null && identity.Languages.Count == 0;
 

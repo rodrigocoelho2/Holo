@@ -10,8 +10,9 @@ namespace TcgStockBot.Website.Model.Monitors;
 public sealed class MonitorModel(TcgStockBotClient apiClient) : WebsiteBaseModel(apiClient)
 {
     /// <summary>Gets the live state.</summary>
+    /// <param name="since">The version the caller already has: only what changed since is returned.</param>
     /// <returns>The monitor state.</returns>
-    public Task<AjaxDataResult<MonitorDTO>> GetAsync() => CallAsync(() => ApiClient.MonitorGetAsync());
+    public Task<AjaxDataResult<MonitorDTO>> GetAsync(long? since = null) => CallAsync(() => ApiClient.MonitorGetAsync(since));
 
     /// <summary>Asks for a check now.</summary>
     /// <returns>Success.</returns>

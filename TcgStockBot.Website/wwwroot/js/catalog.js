@@ -50,11 +50,15 @@ async function loadFicha(key, { quiet = false } = {}) {
   if (state.route.view === "product" && state.route.param === key) renderView(true);
 }
 
+/** Seen in the last checks of a store that is on: only these prices can be the best one. */
+const isCurrent = (listing) => !listing.age || listing.age === "Current";
+const oldNote = (listing) => (listing.age === "StoreOff" ? "store off" : "not seen lately");
+
 /** Cheapest in stock, runner-up, lowest ever and most recent drop of one product. */
 function compareSummary(group) {
   const listings = group.listings;
   // Cheapest with shipping: a €52 box with €6 shipping loses to a €55 one that ships free.
-  const inStock = listings.filter((listing) => listing.currentInStock && listing.currentPrice !== null)
+  const inStock = listings.filter((listing) => isCurrent(listing) && listing.currentInStock && listing.currentPrice !== null)
     .sort((a, b) => (totalPrice(a.storeName, a.currentPrice) - totalPrice(b.storeName, b.currentPrice)) || (a.currentPrice - b.currentPrice));
   const lowestEver = listings.filter((listing) => listing.lowestPrice !== null)
     .reduce((best, listing) => (!best || listing.lowestPrice < best.lowestPrice ? listing : best), null);
@@ -66,7 +70,7 @@ function compareSummary(group) {
 /** What a catalogue card shows: "from", stock, movement over 30 days, picture, dates. */
 function catalogItem(group) {
   const summary = compareSummary(group);
-  const priced = group.listings.filter((listing) => listing.currentPrice !== null).map((listing) => listing.currentPrice);
+  const priced = group.listings.filter((listing) => isCurrent(listing) && listing.currentPrice !== null).map((listing) => listing.currentPrice);
   const before = group.listings.map((listing) => listing.price30DaysAgo).filter((price) => price !== null && price !== undefined);
   const now = summary.best?.currentPrice ?? (priced.length ? Math.min(...priced) : null);
   const then = before.length ? Math.min(...before) : null;
@@ -196,11 +200,15 @@ RENDERERS.products = function viewCatalog() {
   const more = h("div", { class: "center" });
 
   const renderGrid = () => {
-    const visible = inTab.filter((item) => (state.catalogKind === "all" || formatOf(item.group.kind) === state.catalogKind)
+    const searching = Boolean(state.catalogQuery || state.catalogStore);
+    const matching = inTab.filter((item) => (state.catalogKind === "all" || formatOf(item.group.kind) === state.catalogKind)
       && (!state.catalogSet || item.group.setId === state.catalogSet)
       && (!state.catalogStore || item.group.listings.some((listing) => listing.storeName === state.catalogStore && (!state.catalogStock || listing.currentInStock)))
       && (!state.catalogStock || !item.soldOut)
       && matchesWords(state.catalogQuery, item.group.title, item.group.setName, item.group.setCode || "", item.group.listings.map((listing) => `${listing.storeName} ${listing.title}`).join(" ")));
+    // Products that no store has shown for days stay out, unless they are looked for.
+    const visible = matching.filter((item) => searching || state.catalogOld || item.group.listings.some(isCurrent));
+    const oldCount = matching.length - visible.length;
     const byName = (a, b) => a.group.title.localeCompare(b.group.title, "en");
     const sorters = {
       newest: (a, b) => ((releaseTime(b.group) ?? -1) - (releaseTime(a.group) ?? -1)) || (formatIndex(a.group.kind) - formatIndex(b.group.kind)) || byName(a, b),
@@ -211,7 +219,9 @@ RENDERERS.products = function viewCatalog() {
     };
     visible.sort(sorters[state.catalogSort] || sorters.newest);
     counter.replaceChildren(h("strong", {}, `${visible.length} ${visible.length === 1 ? "product" : "products"}`),
-      h("span", { class: "muted" }, ` · ${CATALOG_SORTS[state.catalogSort].toLowerCase()} first`));
+      h("span", { class: "muted" }, ` · ${CATALOG_SORTS[state.catalogSort].toLowerCase()} first`),
+      oldCount || state.catalogOld ? " · " : "", oldCount || state.catalogOld ? h("button", { type: "button", class: "text-link small", onclick: () => { state.catalogOld = !state.catalogOld; renderGrid(); } },
+        state.catalogOld ? "Hide the ones not seen lately" : `${oldCount} not seen lately`) : "");
     grid.replaceChildren(...(visible.length
       ? visible.slice(0, state.catalogShown).map(catalogCard)
       : [h("div", { class: "card soft span-all" }, emptyState("grid", all.length === 0 ? "The catalogue is still empty." : "No products with these filters.",
@@ -373,9 +383,9 @@ RENDERERS.product = function viewFicha() {
               item.lowestEver ? h("span", { class: "low-badge", title: "No store had it cheaper since the bot started watching" }, "Lowest price ever") : null,
               best ? msrpPill(best.currentPrice, group.msrp) : h("span", { class: "ficha-best-label" }, "last price"),
               group.msrp ? h("span", { class: "ficha-best-label" }, `MSRP ${money(group.msrp)}`) : null),
-            best && shippingFor(best.storeName, best.currentPrice) !== null ? h("span", { class: "ficha-best-label" },
-              shippingFor(best.storeName, best.currentPrice) === 0
-                ? "Free shipping"
+            best ? h("span", { class: "ficha-best-label" },
+              !shippingFor(best.storeName, best.currentPrice)
+                ? shippingText(best.storeName, best.currentPrice)
                 : `${shippingText(best.storeName, best.currentPrice)} · ${money(totalPrice(best.storeName, best.currentPrice))} delivered`) : null,
             task ? h("span", { class: "ficha-best-label" },
               limit ? (toGo ? `Your alert fires at ${money(limit)} or less · ${money(toGo)} to go` : `Your alert fires at ${money(limit)} or less`) : `Alert rule: ${priceRuleText(task)}`,
@@ -388,6 +398,7 @@ RENDERERS.product = function viewFicha() {
         fichaRestocks(group),
         fichaSameSet(group))),
 
+    fichaTarget(group, summary),
     fichaChart(group, colors),
     fichaHistory(group),
     h("p", { class: "ficha-fix muted small" }, "Is a listing here not this product, or is a store missing? Use “Split” on a store, or ",
@@ -396,11 +407,64 @@ RENDERERS.product = function viewFicha() {
   ];
 };
 
+/** "Tell me at €X": the price to wait for on this product. */
+function fichaTarget(group, summary) {
+  const exact = targetable(group);
+  const target = targetOf(group.key);
+  const best = summary.best?.currentPrice ?? null;
+  let value = target ? String(target.price) : "";
+  const save = async (price) => {
+    try {
+      await post("/target/save", { productKey: group.key, title: group.title, price });
+      await loadTargets();
+      toast(price === null ? "Removed" : `I'll tell you when it costs ${money(price)} or less`, "success");
+      renderView(true);
+    } catch (error) {
+      toast(errorText(error), "error");
+    }
+  };
+  const submit = (event) => {
+    event.preventDefault();
+    const price = Number(value.replace(",", "."));
+    if (!(price > 0)) { toast("Write a price in euros.", "error"); return; }
+    save(price);
+  };
+  return h("section", { class: "card target-card", "aria-labelledby": "target-h" },
+    h("div", { class: "target-text" }, h("h2", { id: "target-h" }, "Tell me at"),
+      h("p", { class: "muted small" }, !exact ? "The titles don't say exactly which product this is, so there is no price to wait for here."
+        : target && best !== null && best <= target.price ? `It is there already: ${money(best)} at ${summary.best.storeName}.`
+          : best !== null ? `The best price now is ${money(best)}. The alert comes whatever the price rule of the watch says.` : "The alert comes as soon as a store has it at this price.")),
+    exact ? h("form", { class: "target-form", onsubmit: submit },
+      h("label", { class: "price-box" }, h("input", {
+        type: "text", inputmode: "decimal", value, placeholder: best ? String(Math.floor(best * 0.9)) : "0", "aria-label": "Price to wait for, in euros", class: "mono price-input",
+        "data-keep-focus": "target", oninput: (event) => { value = event.target.value; },
+      }), h("span", { "aria-hidden": "true" }, "€")),
+      button(target ? "Change" : "Tell me", { kind: "primary", type: "submit" }),
+      target ? button("Remove", { kind: "ghost", onClick: () => save(null) }) : null) : null);
+}
+
+const targetOf = (key) => (state.targets || []).find((target) => target.productKey === key.toLowerCase()) || null;
+
+/** One product for sure: a known set and a type with no variants, or a variant that the titles name (as ProductKeys.IsExact). */
+const VARIANT_KINDS = new Set(["checklane-blister", "blister", "blister-2", "blister-3", "tin", "ex-box", "premium-collection", "collection", "deck", "commander-deck", "other"]);
+function targetable(group) {
+  const parts = group.key.split("|");
+  return parts.length === 3 && parts[0] !== "solo" && (parts[2] !== "" || (parts[0].startsWith("set:") && !VARIANT_KINDS.has(parts[1])));
+}
+
+async function loadTargets() {
+  try {
+    state.targets = await api("/target/list");
+  } catch {
+    state.targets = state.targets || [];
+  }
+}
+
 /** Every store with this product: in stock first, cheapest first; the sold-out ones folded away. */
 function fichaStores(group, summary) {
   const byPrice = (a, b) => ((totalPrice(a.storeName, a.currentPrice) ?? Infinity) - (totalPrice(b.storeName, b.currentPrice) ?? Infinity))
     || ((a.currentPrice ?? Infinity) - (b.currentPrice ?? Infinity));
-  const inStock = group.listings.filter((listing) => listing.currentInStock && listing.currentPrice !== null).sort(byPrice);
+  const inStock = group.listings.filter((listing) => isCurrent(listing) && listing.currentInStock && listing.currentPrice !== null).sort(byPrice);
   const soldOut = group.listings.filter((listing) => !inStock.includes(listing)).sort(byPrice);
   // One price scale for the bars: from a bit under the cheapest (or the MSRP) to the dearest.
   // Bars show the price with shipping, so they follow the order of the rows.
@@ -411,8 +475,10 @@ function fichaStores(group, summary) {
   const rows = [...inStock.map((listing, index) => storeRow(group, listing, index + 1, listing === summary.best, scale)),
     ...(state.fichaShowSoldOut || inStock.length === 0 ? soldOut.map((listing) => storeRow(group, listing, null, false, scale)) : [])];
   const withShipping = group.listings.some((listing) => shippingFor(listing.storeName, listing.currentPrice) !== null);
-  const note = [inStock.length ? `${inStock.length} in stock` : "none in stock", soldOut.length ? `${soldOut.length} sold out` : null,
-    withShipping ? "sorted with shipping" : null].filter(Boolean).join(" · ");
+  const unknownShipping = inStock.some((listing) => shippingFor(listing.storeName, listing.currentPrice) === null);
+  const old = soldOut.filter((listing) => !isCurrent(listing)).length;
+  const note = [inStock.length ? `${inStock.length} in stock` : "none in stock", soldOut.length - old ? `${soldOut.length - old} sold out` : null, old ? `${old} old` : null,
+    withShipping ? (unknownShipping ? "sorted with shipping where it is known" : "sorted with shipping") : null].filter(Boolean).join(" · ");
 
   return h("section", { class: "card price-card", "aria-labelledby": "stores-table-h" },
     h("div", { class: "price-card-head" },
@@ -424,13 +490,14 @@ function fichaStores(group, summary) {
       ? h("button", {
         type: "button", class: "price-more", "aria-expanded": state.fichaShowSoldOut ? "true" : "false",
         onclick: () => { state.fichaShowSoldOut = !state.fichaShowSoldOut; renderView(true); },
-      }, state.fichaShowSoldOut ? `Hide the ${soldOut.length} sold-out ${soldOut.length === 1 ? "store" : "stores"}` : `Show ${soldOut.length} sold-out ${soldOut.length === 1 ? "store" : "stores"}`,
+      }, state.fichaShowSoldOut ? `Hide the ${soldOut.length} sold-out or old` : `Show ${soldOut.length} sold-out or old`,
       icon("down", state.fichaShowSoldOut ? "flip" : ""))
       : null);
 }
 
 function storeRow(group, listing, rank, isBest, scale) {
-  const out = !listing.currentInStock;
+  const old = !isCurrent(listing);
+  const out = old || !listing.currentInStock;
   const bar = listing.currentPrice === null ? null : h("span", { class: "price-bar", "aria-hidden": "true" },
     h("span", { class: "price-bar-fill", style: `width:${scale.at(totalPrice(listing.storeName, listing.currentPrice))}%` }),
     scale.msrp ? h("span", { class: "price-bar-msrp", style: `left:${scale.at(scale.msrp)}%` }) : null);
@@ -442,7 +509,7 @@ function storeRow(group, listing, rank, isBest, scale) {
         listing.isManual ? pill("manual", "plain", "In this product because of a manual correction") : null),
       h("div", { class: "price-store-meta" },
         h("span", { class: "listing-title", title: listing.title }, listing.title),
-        h("span", { class: "nowrap", title: dateTime(listing.lastSeen) }, out ? `sold out · seen ${relative(listing.lastSeen)}` : `checked ${relative(listing.lastSeen)}`),
+        h("span", { class: "nowrap", title: dateTime(listing.lastSeen) }, old ? `${oldNote(listing)} · seen ${relative(listing.lastSeen)}` : out ? `sold out · seen ${relative(listing.lastSeen)}` : `checked ${relative(listing.lastSeen)}`),
         out && restockText(restockOf(listing.storeName)) ? h("span", { class: "nowrap restock-hint" }, icon("clock"), `restocks: ${restockText(restockOf(listing.storeName)).replace("Usually ", "")}`) : null,
         h("button", { type: "button", class: "text-link small", onclick: () => separateListing(group, listing) }, "Split"),
         h("button", { type: "button", class: "text-link small", onclick: () => openNotThis(listing, null) }, "Not this"),
@@ -582,7 +649,8 @@ function compareChart(group, colors, size = {}) {
   const lastSeen = Math.max(...group.listings.map((listing) => new Date(listing.lastSeen).getTime()), ...all.map((point) => point.time));
   const end = lastSeen > start ? lastSeen : start + 3600e3;
   const msrp = group.msrp || null;
-  const prices = all.map((point) => point.price).concat(msrp ? [msrp] : []);
+  const target = targetOf(group.key)?.price || null;
+  const prices = all.map((point) => point.price).concat(msrp ? [msrp] : [], target ? [target] : []);
   const low = Math.min(...prices), high = Math.max(...prices);
   const step = niceStep(Math.max(high - low, high * 0.1, 1));
   const yMin = Math.max(0, Math.floor((low - step * 0.5) / step) * step), yMax = Math.ceil((high + step * 0.5) / step) * step;
@@ -601,6 +669,11 @@ function compareChart(group, colors, size = {}) {
   if (msrp) {
     grid.push(svg("line", { class: "msrp-line", x1: left, x2: width - right, y1: y(msrp), y2: y(msrp) }),
       svg("text", { class: "history-axis msrp-label", x: left + 4, y: y(msrp) - 4 }, `MSRP ${money(msrp).replace(",00", "")}`));
+  }
+
+  if (target) {
+    grid.push(svg("line", { class: "target-line", x1: left, x2: width - right, y1: y(target), y2: y(target) }),
+      svg("text", { class: "history-axis", x: width - right - 4, y: y(target) - 4, "text-anchor": "end" }, `Tell me at ${money(target).replace(",00", "")}`));
   }
 
   const lines = series.map((item) => {

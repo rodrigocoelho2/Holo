@@ -20,10 +20,10 @@ internal sealed class MonitorService(
     private readonly CycleScheduler _scheduler = scheduler;
 
     /// <inheritdoc />
-    public async Task<ServiceApiResponse<MonitorDTO>> GetAsync()
+    public async Task<ServiceApiResponse<MonitorDTO>> GetAsync(long? since = null)
     {
         var settings = await _settingRepository.GetAsync();
-        return ServiceApiResponse<MonitorDTO>.Success(_activity.Snapshot(settings.Paused));
+        return ServiceApiResponse<MonitorDTO>.Success(_activity.Snapshot(settings.Paused, since));
     }
 
     /// <inheritdoc />

@@ -11,8 +11,9 @@ internal interface IMonitorService
     /// <summary>
     /// Gets what the bot is doing right now.
     /// </summary>
+    /// <param name="since">The version the caller already has: only what changed since is returned.</param>
     /// <returns>The monitor state.</returns>
-    Task<ServiceApiResponse<MonitorDTO>> GetAsync();
+    Task<ServiceApiResponse<MonitorDTO>> GetAsync(long? since = null);
 
     /// <summary>
     /// Asks for a check cycle now (also while paused).

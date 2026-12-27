@@ -74,6 +74,12 @@ internal sealed class BotDataContext
     /// <summary>Gets the file with the sets and names learned from the stores.</summary>
     public string LearnedSetsPath => Path.Combine(DataDirectory, "learned-sets.json");
 
+    /// <summary>Gets the file with the prices the owner waits for.</summary>
+    public string TargetsPath => Path.Combine(DataDirectory, "targets.json");
+
+    /// <summary>Gets the file with the alerts still to be delivered.</summary>
+    public string OutboxPath => Path.Combine(DataDirectory, "outbox.json");
+
     /// <summary>Gets the file with what the owner taught ("Not this", "This is right").</summary>
     public string LessonsPath => Path.Combine(DataDirectory, "lessons.json");
 

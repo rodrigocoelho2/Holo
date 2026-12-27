@@ -45,6 +45,9 @@ internal sealed class OutboundTrafficHandler(
             throw;
         }
 
+        // One request at a time to each domain, also when a search from the dashboard meets the bot's own.
+        var gate = throttle.GateOf(rateLimitKey);
+        await gate.WaitAsync(cancellationToken);
         var stopwatch = Stopwatch.StartNew();
         try
         {
@@ -80,6 +83,10 @@ internal sealed class OutboundTrafficHandler(
                 logger.LogWarning("Outbound [{Provider}] {Method} {Target} failed after {ElapsedMs} ms: Timeout",
                     provider, request.Method, target, stopwatch.ElapsedMilliseconds);
             throw;
+        }
+        finally
+        {
+            gate.Release();
         }
     }
 

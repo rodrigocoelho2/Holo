@@ -16,6 +16,7 @@ using TcgStockBot.WebApi.Features.Sets.Services;
 using TcgStockBot.WebApi.Features.StockTasks.Models.Entities;
 using TcgStockBot.WebApi.Features.StockTasks.Repositories;
 using TcgStockBot.WebApi.Features.StockTasks.Services;
+using TcgStockBot.WebApi.Features.Stores.Repositories;
 
 namespace TcgStockBot.WebApi.Features.Compares.Services;
 
@@ -31,12 +32,16 @@ namespace TcgStockBot.WebApi.Features.Compares.Services;
 /// <param name="compareOverrideRepository">Manual corrections.</param>
 /// <param name="matcherFactory">Builds the matcher, with the sets and the MSRPs.</param>
 /// <param name="globalizationHelper">Translations.</param>
+/// <param name="storeRepository">The stores (which ones are still checked).</param>
+/// <param name="timeProvider">Clock.</param>
 internal sealed class CompareService(
     IPriceHistoryService priceHistoryService,
     IStockTaskRepository stockTaskRepository,
     ICompareOverrideRepository compareOverrideRepository,
     IProductMatcherFactory matcherFactory,
-    IGlobalizationHelper globalizationHelper) : ICompareService
+    IGlobalizationHelper globalizationHelper,
+    IStoreRepository storeRepository,
+    TimeProvider timeProvider) : ICompareService
 {
     /// <summary>The CompareAssign target that makes a listing a product of its own.</summary>
     internal const string Solo = "solo";
@@ -45,16 +50,10 @@ internal sealed class CompareService(
     private const string FieldGroupKey = "GroupKey";
     private const string FieldIdentifier = "Identifier";
     private const string SoloPrefix = "solo|";
-    private const string SetPrefix = "set:";
+    private const string SetPrefix = ProductKeys.SetPrefix;
 
-    /// <summary>
-    /// Kinds where one set has several different products (a blister per Pokémon, a deck per leader): the leftover words
-    /// of the title tell them apart. For every other kind the set alone is the product, so store wording never splits it.
-    /// </summary>
-    private static readonly HashSet<string> KindsWithVariants = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "checklane-blister", "blister", "blister-2", "blister-3", "tin", "ex-box", "premium-collection", "collection", "deck", "commander-deck", "other",
-    };
+    /// <summary>An offer the bot hasn't seen for this long is old: the product may be gone, or the price another.</summary>
+    internal static readonly TimeSpan OldAfter = TimeSpan.FromDays(3);
 
     private static readonly CultureInfo Portuguese = CultureInfo.GetCultureInfo("pt-PT");
 
@@ -102,7 +101,7 @@ internal sealed class CompareService(
         }
 
         var overrides = await _compareOverrideRepository.ListAsync();
-        var automatic = AutomaticGroupKey(entries[historyKey], tasks, matcher)?.Key;
+        var automatic = ProductKeys.ForEntry(entries[historyKey], tasks, matcher)?.Key;
 
         if (groupKey.Length == 0 || groupKey.Equals(automatic, StringComparison.OrdinalIgnoreCase))
         {
@@ -115,39 +114,6 @@ internal sealed class CompareService(
 
         await _compareOverrideRepository.SaveAsync(overrides);
         return ServiceApiResponse<string>.Success();
-    }
-
-    /// <summary>
-    /// The automatic group of a listing: "set:{set}|{kind}|{variant}" when its set is known (the variant only for kinds
-    /// with variants), else "{task}|{kind}|{variant}", for its first task that would show it today.
-    /// </summary>
-    /// <param name="entry">The listing's price history.</param>
-    /// <param name="tasks">The tasks by id.</param>
-    /// <param name="matcher">The matcher.</param>
-    /// <returns>The group key and why the listing is in it, or null when no task shows it.</returns>
-    internal static (string Key, IReadOnlyList<MatchReason> Reasons)? AutomaticGroupKey(PriceHistoryEntry entry, IReadOnlyDictionary<string, StockTask> tasks, ProductMatcher matcher)
-    {
-        var price = entry.Points.Count > 0 ? entry.Points[^1].Price : (decimal?)null;
-        var shown = entry.StockTaskIds.Select(id => tasks.GetValueOrDefault(id)).OfType<StockTask>()
-            .Select(task => (Task: task, Judgement: matcher.Judge(task, entry.StoreName, entry.Title, entry.Url, price)))
-            .FirstOrDefault(static item => item.Judgement.Hidden is null);
-        if (shown.Task is null)
-        {
-            return null;
-        }
-
-        var (task, judgement) = shown;
-        var identity = judgement.Identity;
-        var kind = identity.Kind;
-        var set = matcher.Sets.Get(identity.Set?.SetId ?? string.Empty) ?? matcher.Sets.ForTask(task);
-        if (set is not null)
-        {
-            var setVariant = KindsWithVariants.Contains(kind.Code) ? ProductKindClassifier.Variant(identity.FullName, kind, SetWords(set, task)) : string.Empty;
-            return ($"{SetPrefix}{set.Id}|{kind.Code}|{setVariant}".ToLowerInvariant(), judgement.Reasons);
-        }
-
-        var variant = ProductKindClassifier.Variant(identity.FullName, kind, SetWords(task));
-        return ($"{task.Id}|{kind.Code}|{variant}".ToLowerInvariant(), judgement.Reasons);
     }
 
     /// <summary>
@@ -170,6 +136,8 @@ internal sealed class CompareService(
         var overrides = await _compareOverrideRepository.ListAsync();
         var msrp = matcher.Msrp;
         var groups = new Dictionary<string, CompareGroupDTO>(StringComparer.OrdinalIgnoreCase);
+        var checkedStores = (await storeRepository.ListAsync()).Where(static store => store.Enabled).Select(static store => store.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var now = timeProvider.GetUtcNow();
 
         foreach (var (historyKey, entry) in entries)
         {
@@ -179,7 +147,7 @@ internal sealed class CompareService(
             }
 
             var isManual = overrides.TryGetValue(historyKey, out var overridden);
-            var automatic = isManual ? null : AutomaticGroupKey(entry, tasks, matcher);
+            var automatic = isManual ? null : ProductKeys.ForEntry(entry, tasks, matcher);
             var groupKey = isManual
                 ? overridden!.Equals(Solo, StringComparison.OrdinalIgnoreCase) ? SoloPrefix + historyKey : CurrentKey(overridden, sets)
                 : automatic?.Key;
@@ -198,12 +166,13 @@ internal sealed class CompareService(
 
             var listing = Listing(historyKey, entry, isManual, withPoints);
             listing.Reasons = automatic?.Reasons ?? [];
+            listing.Age = !checkedStores.Contains(entry.StoreName) ? OfferAge.StoreOff : now - entry.LastSeen > OldAfter ? OfferAge.NotSeen : OfferAge.Current;
             group.Listings.Add(listing);
         }
 
         foreach (var group in groups.Values)
         {
-            group.Listings = [.. group.Listings.OrderByDescending(static listing => listing.CurrentInStock).ThenBy(static listing => listing.CurrentPrice)];
+            group.Listings = [.. group.Listings.OrderBy(static listing => listing.Age == OfferAge.Current ? 0 : 1).ThenByDescending(static listing => listing.CurrentInStock).ThenBy(static listing => listing.CurrentPrice)];
         }
 
         return [.. groups.Values.OrderBy(static group => group.Title, StringComparer.CurrentCultureIgnoreCase)];
@@ -230,10 +199,10 @@ internal sealed class CompareService(
         }
 
         var task = parts.Length > 0 ? tasks.GetValueOrDefault(parts[0]) : null;
-        var setName = task is null ? parts[0] : SetName(task);
+        var setName = task is null ? parts[0] : ProductKeys.SetName(task);
         var kindLabel = parts.Length > 1 ? ProductKindClassifier.LabelOf(parts[1]) : ProductKindClassifier.Other.Label;
         var variantLabel = parts.Length > 2 && parts[2].Length > 0 && task is not null
-            ? ProductKindClassifier.VariantLabel(entry.Title, ProductKindClassifier.Classify(entry.Title), SetWords(task))
+            ? ProductKindClassifier.VariantLabel(entry.Title, ProductKindClassifier.Classify(entry.Title), ProductKeys.SetWords(task))
             : string.Empty;
         var variant = variantLabel.Length > 0 ? $" – {variantLabel}" : parts.Length > 2 && parts[2].Length > 0 ? $" – {Portuguese.TextInfo.ToTitleCase(parts[2])}" : string.Empty;
 
@@ -252,7 +221,7 @@ internal sealed class CompareService(
         var kindCode = parts.Length > 1 && parts[1].Length > 0 ? parts[1] : ProductKindClassifier.Other.Code;
         var kindLabel = ProductKindClassifier.LabelOf(kindCode);
         var variantLabel = parts.Length > 2 && parts[2].Length > 0
-            ? ProductKindClassifier.VariantLabel(entry.Title, ProductKindClassifier.Classify(entry.Title), task is null ? SetLookup.SetWords(set) : SetWords(set, task))
+            ? ProductKindClassifier.VariantLabel(entry.Title, ProductKindClassifier.Classify(entry.Title), task is null ? SetLookup.SetWords(set) : ProductKeys.SetWords(set, task))
             : string.Empty;
         if (variantLabel.Length == 0 && parts.Length > 2 && parts[2].Length > 0)
         {
@@ -334,33 +303,6 @@ internal sealed class CompareService(
 
         return listing;
     }
-
-    /// <summary>"Pokémon Pitch Black (EN)" → "Pitch Black"; the language is kept only when it is not English.</summary>
-    private static string SetName(StockTask task)
-    {
-        var name = task.Name.Trim();
-        foreach (var prefix in new[] { "Pokémon ", "Pokemon " })
-        {
-            if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                name = name[prefix.Length..];
-            }
-        }
-
-        return name.Replace("(EN)", string.Empty, StringComparison.OrdinalIgnoreCase)
-            .Replace("— tudo", string.Empty, StringComparison.OrdinalIgnoreCase)
-            .Trim(' ', '—', '-');
-    }
-
-    /// <summary>The words of the set, to drop from variant names: the task's required keywords and its set name.</summary>
-    private static IEnumerable<string> SetWords(StockTask task) =>
-        task.RequiredKeywords
-            .SelectMany(static keyword => keyword.Split('|'))
-            .Select(static alternative => alternative.Trim().TrimEnd('*'))
-            .Append(SetName(task));
-
-    /// <summary>The words to drop from the variant of a known set: its name, code and aliases, and the task's words.</summary>
-    private static IEnumerable<string> SetWords(TcgSet set, StockTask task) => SetLookup.SetWords(set).Concat(SetWords(task));
 
     private async Task<Dictionary<string, StockTask>> TasksAsync() =>
         (await _stockTaskRepository.ListAsync()).ToDictionary(static task => task.Id, StringComparer.OrdinalIgnoreCase);

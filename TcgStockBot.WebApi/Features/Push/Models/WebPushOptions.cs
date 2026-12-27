@@ -16,7 +16,7 @@ public sealed class WebPushOptions
     /// Gets or sets how the push services can reach whoever runs this bot: "mailto:you@example.com" or an https URL.
     /// Apple refuses pushes without a valid one.
     /// </summary>
-    public string Subject { get; set; } = "mailto:holo@localhost";
+    public string Subject { get; set; } = "mailto:holo@example.com";
 
     /// <summary>Gets or sets how long a push service keeps an alert for a device that is offline, in seconds.</summary>
     public int TimeToLiveSeconds { get; set; } = 3600;

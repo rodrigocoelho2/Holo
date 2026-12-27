@@ -52,6 +52,7 @@ public sealed class CompareListingDTO
     public string? ImageUrl { get; set; }
     public List<PricePointDTO> Points { get; set; } = [];
     public IReadOnlyList<MatchReason> Reasons { get; set; } = [];
+    public OfferAge Age { get; set; }
 }
 
 /// <summary>Input of CompareAssign.</summary>

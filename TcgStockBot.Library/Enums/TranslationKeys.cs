@@ -148,4 +148,7 @@ public enum TranslationKeys
 
     /// <summary>A lesson about words can only hide.</summary>
     WordsOnlyHide,
+
+    /// <summary>A price to wait for on something that isn't one product.</summary>
+    TargetNeedsOneProduct,
 }

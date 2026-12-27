@@ -85,8 +85,11 @@ internal sealed class GlobalizationHelper : IGlobalizationHelper
         [nameof(TranslationKeys.DiscordNeedsPassword)] = "Discord is the only way into this account. Set a password before unlinking it.",
         [nameof(TranslationKeys.WordsNotInTitle)] = "must be in the title of the product.",
         [nameof(TranslationKeys.WordsOnlyHide)] = "can only hide when it is about words. Say that one product is right instead.",
+        [nameof(TranslationKeys.TargetNeedsOneProduct)] = "is not one product for sure: its titles don't say which one it is.",
 
         // Field labels
+        ["ProductKey"] = "This",
+        ["Price"] = "Price",
         ["Words"] = "Words",
         ["Answer"] = "The answer",
         ["StoreName"] = "Store",

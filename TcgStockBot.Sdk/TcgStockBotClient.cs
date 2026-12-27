@@ -155,6 +155,17 @@ public sealed class TcgStockBotClient(HttpClient httpClient)
     /// <returns>A task that completes on success.</returns>
     public Task LessonUndoAsync(LessonUndoRequest item) => PostAsync("lesson/undo", item);
 
+    // ----- Target -----
+
+    /// <summary>Lists the prices to wait for.</summary>
+    /// <returns>The targets.</returns>
+    public Task<List<PriceTargetDTO>> TargetListAsync() => GetAsync<List<PriceTargetDTO>>("target/list");
+
+    /// <summary>Sets the price of a product to wait for, or removes it.</summary>
+    /// <param name="item">The product and the price.</param>
+    /// <returns>A task that completes on success.</returns>
+    public Task TargetSaveAsync(PriceTargetSaveRequest item) => PostAsync("target/save", item);
+
     // ----- Finder -----
 
     /// <summary>Searches one store by game, set, format and language.</summary>
@@ -236,8 +247,9 @@ public sealed class TcgStockBotClient(HttpClient httpClient)
     // ----- Monitor -----
 
     /// <summary>Gets what the bot is doing right now.</summary>
+    /// <param name="since">The version the caller already has: only what changed since is returned.</param>
     /// <returns>The monitor state.</returns>
-    public Task<MonitorDTO> MonitorGetAsync() => GetAsync<MonitorDTO>("monitor");
+    public Task<MonitorDTO> MonitorGetAsync(long? since = null) => GetAsync<MonitorDTO>(since is null ? "monitor" : $"monitor?since={since}");
 
     /// <summary>Asks for a check cycle now.</summary>
     /// <returns>A task that completes on success.</returns>

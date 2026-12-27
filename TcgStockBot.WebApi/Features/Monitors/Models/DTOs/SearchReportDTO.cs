@@ -15,6 +15,9 @@ public sealed class SearchReportDTO
     /// </summary>
     internal bool CountsAgainstStore { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the store refused the bot (HTTP 403, 429, 468). Internal: not in the API.</summary>
+    internal bool Refused { get; set; }
+
     /// <summary>Gets or sets the store name.</summary>
     public string StoreName { get; set; } = string.Empty;
 
@@ -80,6 +83,9 @@ public sealed class ListingReportDTO
 
     /// <summary>Gets or sets the set the title names, when known.</summary>
     public string? SetId { get; set; }
+
+    /// <summary>Gets or sets the product, the same in every store; null when it is hidden or its title doesn't tell it for sure.</summary>
+    public string? ProductKey { get; set; }
 
     /// <summary>Gets or sets when the owner said a listing that was in stock is right; no alert for what they just saw.</summary>
     internal DateTimeOffset? ApprovedInStockAt { get; set; }

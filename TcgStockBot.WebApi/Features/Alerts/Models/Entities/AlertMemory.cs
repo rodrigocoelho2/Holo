@@ -15,6 +15,18 @@ public sealed class AlertMemory
 
     /// <summary>Gets or sets the price of the last alert; null when unknown (entries written before v3.1).</summary>
     public decimal? Price { get; set; }
+
+    /// <summary>Gets or sets the product, the same in every store; null for entries from before it was remembered.</summary>
+    public string? ProductKey { get; set; }
+
+    /// <summary>Gets or sets what the store charges to ship it, when known.</summary>
+    public decimal? Shipping { get; set; }
+
+    /// <summary>Gets or sets when it was last in stock. An entry of a store that is off by now says nothing about today.</summary>
+    public DateTimeOffset SeenAt { get; set; }
+
+    /// <summary>Gets what it costs at home, or without shipping when that is not known.</summary>
+    public decimal? Total => Price + (Shipping ?? 0m);
 }
 
 /// <summary>
@@ -43,6 +55,18 @@ internal sealed class AlertMemoryJsonConverter : JsonConverter<AlertMemory>
             {
                 memory.Price = property.Value.GetDecimal();
             }
+            else if (property.NameEquals("productKey") && property.Value.ValueKind == JsonValueKind.String)
+            {
+                memory.ProductKey = property.Value.GetString();
+            }
+            else if (property.NameEquals("seenAt") && property.Value.ValueKind == JsonValueKind.String)
+            {
+                memory.SeenAt = property.Value.GetDateTimeOffset();
+            }
+            else if (property.NameEquals("shipping") && property.Value.ValueKind == JsonValueKind.Number)
+            {
+                memory.Shipping = property.Value.GetDecimal();
+            }
         }
 
         return memory;
@@ -60,6 +84,21 @@ internal sealed class AlertMemoryJsonConverter : JsonConverter<AlertMemory>
         else
         {
             writer.WriteNull("price");
+        }
+
+        if (value.ProductKey is not null)
+        {
+            writer.WriteString("productKey", value.ProductKey);
+        }
+
+        if (value.SeenAt != default)
+        {
+            writer.WriteString("seenAt", value.SeenAt);
+        }
+
+        if (value.Shipping is { } shipping)
+        {
+            writer.WriteNumber("shipping", shipping);
         }
 
         writer.WriteEndObject();

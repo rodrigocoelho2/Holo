@@ -6,14 +6,16 @@ namespace TcgStockBot.Sdk.Models;
 /// <summary>What the bot is doing right now (mirror of the WebApi MonitorDTO).</summary>
 public sealed class MonitorDTO
 {
+    public long Version { get; set; }
+    public bool IsPartial { get; set; }
     public bool Paused { get; set; }
     public bool IsChecking { get; set; }
     public DateTimeOffset? CurrentCycleStartedAt { get; set; }
     public DateTimeOffset? NextCheckAt { get; set; }
     public CycleSummaryDTO? LastCycle { get; set; }
-    public List<CycleSummaryDTO> RecentCycles { get; set; } = [];
+    public List<CycleSummaryDTO>? RecentCycles { get; set; }
     public List<SearchReportDTO> Searches { get; set; } = [];
-    public List<ActivityEventDTO> Events { get; set; } = [];
+    public List<ActivityEventDTO>? Events { get; set; }
 }
 
 /// <summary>The outcome of one check cycle.</summary>
@@ -62,6 +64,7 @@ public sealed class ListingReportDTO
     public decimal? PriceLimit { get; set; }
     public IReadOnlyList<MatchReason> Reasons { get; set; } = [];
     public string? SetId { get; set; }
+    public string? ProductKey { get; set; }
 }
 
 /// <summary>One line of the activity feed.</summary>

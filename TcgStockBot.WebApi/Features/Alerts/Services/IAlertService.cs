@@ -35,8 +35,10 @@ internal interface IAlertService
     /// <param name="currentMatches">Every match found this cycle.</param>
     /// <param name="completedSearches">The <see cref="StockAlert.SearchKey"/> of each search that succeeded.</param>
     /// <param name="quiet">The <see cref="StockAlert.Key"/> of matches to remember without an alert: the owner already knows them.</param>
-    /// <returns>The new alerts.</returns>
-    Task<IReadOnlyList<StockAlert>> SelectNewAlertsAsync(IReadOnlyList<StockAlert> currentMatches, IReadOnlySet<string> completedSearches, IReadOnlySet<string>? quiet = null);
+    /// <param name="beforeRemembering">Runs with the new alerts before they are remembered as alerted: if it fails, they alert again.</param>
+    /// <returns>The new alerts: one per product, for the cheapest store.</returns>
+    Task<IReadOnlyList<StockAlert>> SelectNewAlertsAsync(IReadOnlyList<StockAlert> currentMatches, IReadOnlySet<string> completedSearches,
+        IReadOnlySet<string>? quiet = null, Func<IReadOnlyList<StockAlert>, Task>? beforeRemembering = null);
 
     /// <summary>
     /// Adds sent alerts to the history.

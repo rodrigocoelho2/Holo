@@ -20,6 +20,8 @@ using TcgStockBot.Library.Enums;
 using TcgStockBot.WebApi.Features.StockTasks.Models.Entities;
 using TcgStockBot.WebApi.Features.StockTasks.Repositories;
 using TcgStockBot.WebApi.Features.StockTasks.Services;
+using TcgStockBot.WebApi.Features.Stores.Models.Entities;
+using TcgStockBot.WebApi.Features.Stores.Repositories;
 
 namespace TcgStockBot.UnitTest.Compares;
 
@@ -34,16 +36,18 @@ public sealed class CompareServiceTests : IDisposable
     private readonly CompareService _service;
     private readonly ReleaseRepository _releases;
     private readonly LessonRepository _lessons;
+    private readonly StoreRepository _stores;
 
     public CompareServiceTests()
     {
         _history = new PriceHistoryService(new PriceHistoryRepository(_data.Context), new GlobalizationHelper(), TimeProvider.System);
         _releases = new ReleaseRepository(_data.Context);
         _lessons = new LessonRepository(_data.Context);
+        _stores = new StoreRepository(_data.Context);
         _service = new CompareService(_history, _tasks, new CompareOverrideRepository(_data.Context), 
             new ProductMatcherFactory(new SetService(new SetRepository(), _releases, new LearnedSetRepository(_data.Context)), new MsrpService(new MsrpRepository(_data.Context)),
-                new LessonService(_lessons, new GlobalizationHelper(), TimeProvider.System), new SettingRepository(_data.Context)),
-            new GlobalizationHelper());
+                new LessonService(_lessons, new GlobalizationHelper(), TimeProvider.System), new SettingRepository(_data.Context), _history, _tasks, TimeProvider.System),
+            new GlobalizationHelper(), _stores, TimeProvider.System);
         _tasks.Items.Add(new StockTask { Id = "set-pitch-black", Name = "Pokémon Pitch Black (EN)", RequiredKeywords = ["pitch black"] });
         _tasks.Items.Add(new StockTask { Id = "set-chaos-rising", Name = "Pokémon Chaos Rising (EN)", RequiredKeywords = ["chaos rising"] });
         _tasks.Items.Add(new StockTask { Id = "pkm-etb", Name = "Pokémon Elite Trainer Box", RequiredKeywords = ["elite trainer box|etb"] });
@@ -93,6 +97,18 @@ public sealed class CompareServiceTests : IDisposable
         Assert.Equal("Pitch Black · Booster Display", group.Title);
         Assert.Equal(["Loja B", "Loja A"], group.Listings.Select(static listing => listing.StoreName));
         Assert.All(group.Listings, static listing => Assert.NotEmpty(listing.Reasons));
+    }
+
+    [Fact]
+    public async Task OfferOfAStoreThatIsOff_IsOld_AndComesLast()
+    {
+        await _stores.SaveAsync(new Store { Name = "Loja A", BaseUrl = "https://a.example" }, null);
+        await _stores.SaveAsync(new Store { Name = "Loja B", BaseUrl = "https://b.example", Enabled = false }, null);
+        await _history.RecordAsync([Seen("Loja A", "Pitch Black Elite Trainer Box", 79.90m), Seen("Loja B", "Pitch Black ETB", 49.90m)]);
+
+        var listings = Assert.Single(await ListAsync()).Listings;
+
+        Assert.Equal([("Loja A", OfferAge.Current), ("Loja B", OfferAge.StoreOff)], listings.Select(static listing => (listing.StoreName, listing.Age)));
     }
 
     [Fact]

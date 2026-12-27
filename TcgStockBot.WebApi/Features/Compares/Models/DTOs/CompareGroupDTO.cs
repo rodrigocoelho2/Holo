@@ -113,6 +113,9 @@ public sealed class CompareListingDTO
 
     /// <summary>Gets or sets why the listing is in this product; empty for a manual correction.</summary>
     public IReadOnlyList<MatchReason> Reasons { get; set; } = [];
+
+    /// <summary>Gets or sets whether the price is recent; an old one never counts as the best.</summary>
+    public OfferAge Age { get; set; }
 }
 
 /// <summary>

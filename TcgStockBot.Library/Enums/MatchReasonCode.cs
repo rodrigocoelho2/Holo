@@ -64,4 +64,7 @@ public enum MatchReasonCode
 
     /// <summary>To decide: the price is too low to be this format.</summary>
     PriceTooLow,
+
+    /// <summary>To decide: the price is far below what the product usually costs (the detail, in euros).</summary>
+    PriceFarBelow,
 }

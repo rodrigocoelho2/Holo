@@ -134,9 +134,22 @@ async function refreshNotification() {
   }
 }
 
+/** Puts what changed (a partial answer) into what is already here. */
+function mergeMonitor(current, next) {
+  if (!next.isPartial || !current) return next;
+  const key = (search) => `${search.storeName}|${search.stockTaskId}`;
+  let merged = current.searches;
+  if (next.searches.length) {
+    const byKey = new Map(current.searches.map((search) => [key(search), search]));
+    for (const search of next.searches) byKey.set(key(search), search);
+    merged = [...byKey.values()];
+  }
+  return { ...next, searches: merged, events: next.events || current.events, recentCycles: next.recentCycles || current.recentCycles };
+}
+
 async function refresh() {
   try {
-    state.monitor = await api("/monitor/get");
+    state.monitor = mergeMonitor(state.monitor, await api(`/monitor/get${state.monitor?.version ? `?since=${state.monitor.version}` : ""}`));
     const cycleAt = state.monitor.lastCycle?.finishedAt || null;
     if (cycleAt !== state.lastCycleAt) {
       state.lastCycleAt = cycleAt;
@@ -180,6 +193,7 @@ async function start() {
     state.msrp = await api("/msrp/list").catch(() => ({ kinds: [], entries: [] }));
     state.releases = await api("/release/list").catch(() => null);
     loadSets();
+    loadTargets();
   } catch (error) {
     document.getElementById("view").replaceChildren(h("div", { class: "card soft" }, emptyState("alert", "Could not connect to the bot", `${error.message} — trying again…`)));
     setTimeout(start, 3000);

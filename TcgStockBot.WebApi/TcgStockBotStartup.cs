@@ -16,6 +16,7 @@ using TcgStockBot.WebApi.Features.Lessons.Repositories;
 using TcgStockBot.WebApi.Features.Lessons.Services;
 using TcgStockBot.WebApi.Features.Monitors.Services;
 using TcgStockBot.WebApi.Features.Notifications.Models;
+using TcgStockBot.WebApi.Features.Notifications.Repositories;
 using TcgStockBot.WebApi.Features.Notifications.Services;
 using TcgStockBot.WebApi.Features.PriceHistories.Repositories;
 using TcgStockBot.WebApi.Features.PriceHistories.Services;
@@ -37,6 +38,8 @@ using TcgStockBot.WebApi.Features.Releases.Services;
 using TcgStockBot.WebApi.Features.Sets.Repositories;
 using TcgStockBot.WebApi.Features.Sets.Services;
 using TcgStockBot.WebApi.Features.Push.Models;
+using TcgStockBot.WebApi.Features.Targets.Repositories;
+using TcgStockBot.WebApi.Features.Targets.Services;
 using TcgStockBot.WebApi.Features.Push.Repositories;
 using TcgStockBot.WebApi.Features.Push.Services;
 
@@ -185,6 +188,10 @@ internal static class TcgStockBotStartup
         services.AddSingleton<ILessonService, LessonService>();
         services.AddSingleton<IProductMatcherFactory, ProductMatcherFactory>();
 
+        // Targets
+        services.AddSingleton<ITargetRepository, TargetRepository>();
+        services.AddSingleton<ITargetService, TargetService>();
+
         // Finders
         services.AddSingleton<IFinderService, FinderService>();
 
@@ -201,10 +208,14 @@ internal static class TcgStockBotStartup
         services.AddSingleton<IPushService, PushService>();
         services.AddSingleton<INotifier, WebPushNotifier>();
         services.AddSingleton<INotificationService, NotificationService>();
+        services.AddSingleton<IOutboxRepository, OutboxRepository>();
+        services.AddSingleton<IOutboxService, OutboxService>();
+        services.AddHostedService<OutboxWorker>();
 
         // Monitors
         services.AddSingleton<BotActivity>();
         services.AddSingleton<CycleScheduler>();
+        services.AddSingleton<StoreRefusals>();
         services.AddSingleton<IStockCheckService, StockCheckService>();
         services.AddSingleton<IMonitorService, MonitorService>();
         services.AddSingleton<IVerdictRefresher, VerdictRefresher>();

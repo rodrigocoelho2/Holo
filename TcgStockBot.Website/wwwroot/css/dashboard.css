@@ -2083,3 +2083,15 @@ body { font-size: 15px; }
   .card-actions { flex-wrap: wrap; }
   .card-actions .btn { flex: 1 1 auto; }
 }
+
+/* ----------------------------------------------- shipping and target price -- */
+
+.shipping-table { display: grid; gap: 8px; }
+.shipping-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px; gap: 10px; align-items: center; }
+.shipping-row strong { overflow-wrap: anywhere; font-weight: 500; }
+.shipping-row input { width: 100%; min-width: 0; text-align: right; }
+.shipping-row.head { font-size: 12.5px; color: var(--text-3); }
+.target-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 20px; }
+.target-text { flex: 1 1 260px; min-width: 0; }
+.target-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.target-line { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 2 5; }

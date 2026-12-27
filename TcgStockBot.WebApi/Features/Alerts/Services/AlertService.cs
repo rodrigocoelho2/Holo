@@ -21,6 +21,15 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
     /// <summary>…and at least this amount, so 5,49 € → 5,29 € or 129,99 € → 129,90 € stay quiet.</summary>
     private const decimal MinimumDropAmount = 0.50m;
 
+    /// <summary>An offer in another store counts as known while it was seen in stock this recently.</summary>
+    private static readonly TimeSpan StillCounts = TimeSpan.FromDays(1);
+
+    /// <summary>Alerts this close together come from the same check.</summary>
+    private static readonly TimeSpan SameCheck = TimeSpan.FromMinutes(30);
+
+    /// <summary>5% less than the best known price.</summary>
+    private const decimal ClearlyBetter = 0.95m;
+
     private readonly IAlertRepository _alertRepository = alertRepository;
     private readonly TimeProvider _timeProvider = timeProvider;
     private readonly SemaphoreSlim _stateLock = new(1, 1);
@@ -56,7 +65,8 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<StockAlert>> SelectNewAlertsAsync(IReadOnlyList<StockAlert> currentMatches, IReadOnlySet<string> completedSearches, IReadOnlySet<string>? quiet = null)
+    public async Task<IReadOnlyList<StockAlert>> SelectNewAlertsAsync(IReadOnlyList<StockAlert> currentMatches, IReadOnlySet<string> completedSearches,
+        IReadOnlySet<string>? quiet = null, Func<IReadOnlyList<StockAlert>, Task>? beforeRemembering = null)
     {
         await _stateLock.WaitAsync();
         try
@@ -74,22 +84,37 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
             }
 
             var newAlerts = new List<StockAlert>();
-            foreach (var match in currentMatches.DistinctBy(static match => match.Key))
+            var now = _timeProvider.GetUtcNow();
+
+            // Cheapest first: of the same product in several stores, that one alerts and the others stay quiet.
+            foreach (var match in currentMatches.DistinctBy(static match => match.Key).OrderBy(static match => match.Total ?? decimal.MaxValue))
             {
+                var others = match.ProductKey is null ? [] : state
+                    .Where(pair => pair.Key != match.Key && pair.Value.ProductKey == match.ProductKey && now - pair.Value.SeenAt <= StillCounts)
+                    .Select(static pair => (Offer: new OtherOffer(pair.Key[..pair.Key.IndexOf('|')], pair.Value.Price, pair.Value.Shipping), pair.Value.Total, pair.Value.AlertedAt))
+                    .OrderBy(static other => other.Total ?? decimal.MaxValue)
+                    .ToList();
+                var bestElsewhere = others.Count > 0 ? others[0].Total : null;
+                var alert = match with
+                {
+                    AlsoAt = [.. others.Where(other => other.Offer.StoreName != match.Listing.StoreName).Select(static other => other.Offer).DistinctBy(static offer => offer.StoreName)],
+                };
+
                 if (!state.TryGetValue(match.Key, out var memory))
                 {
-                    if (quiet?.Contains(match.Key) != true)
+                    if (quiet?.Contains(match.Key) != true && (others.Count == 0 || IsBetterNews(bestElsewhere, match.Total, now - others.Max(static other => other.AlertedAt))))
                     {
-                        newAlerts.Add(match);
+                        newAlerts.Add(alert);
                     }
 
-                    state[match.Key] = new AlertMemory { AlertedAt = _timeProvider.GetUtcNow(), Price = match.Listing.Price };
+                    state[match.Key] = memory = new AlertMemory { AlertedAt = now, Price = match.Listing.Price };
                 }
                 else if (IsPriceDrop(memory.Price, match.Listing.Price))
                 {
-                    if (quiet?.Contains(match.Key) != true)
+                    // A drop that still leaves it dearer than another store is no news.
+                    if (quiet?.Contains(match.Key) != true && (bestElsewhere is null || match.Total <= bestElsewhere))
                     {
-                        newAlerts.Add(match with { PreviousPrice = memory.Price });
+                        newAlerts.Add(alert with { PreviousPrice = memory.Price });
                     }
 
                     memory.Price = match.Listing.Price;
@@ -98,6 +123,15 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
                 {
                     memory.Price = match.Listing.Price;   // entry from before prices were remembered: start tracking now
                 }
+
+                memory.ProductKey = match.ProductKey;
+                memory.Shipping = match.Shipping;
+                memory.SeenAt = now;
+            }
+
+            if (newAlerts.Count > 0 && beforeRemembering is not null)
+            {
+                await beforeRemembering(newAlerts);
             }
 
             await _alertRepository.SaveStateAsync(state);
@@ -131,6 +165,13 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
 
         return _alertRepository.AddHistoryAsync(entries, MaxHistoryEntries);
     }
+
+    /// <summary>
+    /// Whether a product already announced in another store is worth a second alert. The stores answer at different moments of
+    /// the same check, so right after an alert only a clearly better price counts.
+    /// </summary>
+    private static bool IsBetterNews(decimal? best, decimal? total, TimeSpan sinceTheLast) =>
+        IsPriceDrop(best, total) && (sinceTheLast > SameCheck || total <= best * ClearlyBetter);
 
     /// <summary>
     /// Whether the current price is low enough below the last alerted one to alert again. Only the last alerted price

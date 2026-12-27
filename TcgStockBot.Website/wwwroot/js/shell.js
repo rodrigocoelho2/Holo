@@ -234,7 +234,7 @@ function renderView(force = false) {
   const view = state.route.view;
   if (!force && !LIVE_VIEWS.has(view)) return;
 
-  const signature = JSON.stringify([state.route, state.monitor, state.alerts.length, state.alerts[0]?.at, state.tasks, state.stores,
+  const signature = JSON.stringify([state.route, state.monitor.version, state.monitor.paused, state.monitor.isChecking, state.alerts.length, state.alerts[0]?.at, state.tasks, state.stores,
     state.game, state.watchStatus, state.productOnlyCandidates, state.alertFilter, state.alertStore,
     state.storeCountry, state.storeTier, state.storeType, state.storeTag, state.storeTest]);
   if (!force && signature === state.renderedSignature) return;
