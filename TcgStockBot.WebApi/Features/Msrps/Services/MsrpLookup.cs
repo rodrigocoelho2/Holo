@@ -26,7 +26,18 @@ internal sealed class MsrpLookup(IEnumerable<MsrpEntry> entries)
     /// a One Piece box never gets a Pokémon price).</returns>
     public MsrpEntry? Find(string title, string? context = null)
     {
-        var kind = ProductKindClassifier.Classify(title);
+        return Find(ProductKindClassifier.Classify(title), title, context);
+    }
+
+    /// <summary>
+    /// The MSRP of a product whose kind is known.
+    /// </summary>
+    /// <param name="kind">The product kind.</param>
+    /// <param name="title">The product title (names the game).</param>
+    /// <param name="context">More text that may name the game.</param>
+    /// <returns>The entry, or null.</returns>
+    public MsrpEntry? Find(ProductKind kind, string title, string? context = null)
+    {
         if (kind == ProductKindClassifier.Other || !_byKind.Contains(kind.Code))
         {
             return null;

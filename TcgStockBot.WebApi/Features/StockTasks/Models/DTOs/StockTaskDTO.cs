@@ -32,6 +32,7 @@ public sealed class StockTaskDTO
         PriceRule = entity.PriceRule;
         MsrpTolerancePercent = entity.MsrpTolerancePercent;
         Kinds = [.. entity.Kinds];
+        SetIds = [.. entity.SetIds];
         Language = entity.Language;
         Game = entity.Game;
     }
@@ -68,6 +69,9 @@ public sealed class StockTaskDTO
 
     /// <summary>Gets or sets the product kinds wanted; empty means every kind.</summary>
     public List<string> Kinds { get; set; } = [];
+
+    /// <summary>Gets or sets the sets wanted (see SetList); empty = any set.</summary>
+    public List<string> SetIds { get; set; } = [];
 
     /// <summary>Gets or sets the print run wanted (English or Japanese).</summary>
     public TaskLanguage Language { get; set; }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TcgStockBot.Sdk;
 using TcgStockBot.Website.Model.Monitors;
@@ -33,6 +34,7 @@ public partial class MonitorController(TcgStockBotClient apiClient) : WebsiteBas
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> PauseAsync()
     {
         var model = new MonitorModel(ApiClient);
@@ -43,6 +45,7 @@ public partial class MonitorController(TcgStockBotClient apiClient) : WebsiteBas
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ResumeAsync()
     {
         var model = new MonitorModel(ApiClient);

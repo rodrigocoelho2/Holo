@@ -4,8 +4,6 @@ using TcgStockBot.Library.Enums;
 using TcgStockBot.Library.Services;
 using TcgStockBot.WebApi.Extensions.Globalization;
 using TcgStockBot.WebApi.Extensions.Http;
-using TcgStockBot.WebApi.Features.Msrps.Services;
-using TcgStockBot.WebApi.Features.Sets.Services;
 using TcgStockBot.WebApi.Features.StockTasks.Repositories;
 using TcgStockBot.WebApi.Features.StockTasks.Services;
 using TcgStockBot.WebApi.Features.Stores.Models.DTOs;
@@ -23,14 +21,14 @@ namespace TcgStockBot.WebApi.Features.Stores.Services;
 /// <param name="storeAdapterResolver">Picks the platform adapter.</param>
 /// <param name="globalizationHelper">Translations.</param>
 /// <param name="timeProvider">Clock.</param>
+/// <param name="matcherFactory">Builds the matcher (what each task recognises).</param>
 internal sealed class StoreHealthService(
     IStoreRepository storeRepository,
     IStockTaskRepository stockTaskRepository,
     IStoreAdapterResolver storeAdapterResolver,
     IGlobalizationHelper globalizationHelper,
     TimeProvider timeProvider,
-    IMsrpService? msrpService = null,
-    ISetService? setService = null) : IStoreHealthService
+    IProductMatcherFactory? matcherFactory = null) : IStoreHealthService
 {
     /// <summary>The tag added to a store the bot turned off; removed when it is turned on again.</summary>
     internal const string FailingTag = "failing";
@@ -174,9 +172,8 @@ internal sealed class StoreHealthService(
             using var timeout = new CancellationTokenSource(TestBudget);
             var listings = await _storeAdapterResolver.Resolve(store).SearchAsync(store, query, timeout.Token);
             var tasks = await _stockTaskRepository.ListAsync();
-            var msrp = msrpService is null ? MsrpLookup.Empty : await msrpService.LookupAsync();
-            var sets = setService is null ? null : await setService.LookupAsync();
-            var outcomes = listings.Select(listing => tasks.Select(task => StockTaskMatcher.Evaluate(task, listing, store.UnmarkedLanguage, msrp, sets)).ToList()).ToList();
+            var matcher = matcherFactory is null ? ProductMatcher.Basic : await matcherFactory.CreateAsync();
+            var outcomes = listings.Select(listing => tasks.Select(task => matcher.Evaluate(task, listing, store.UnmarkedLanguage).Outcome).ToList()).ToList();
 
             record.Status = listings.Count > 0 ? StoreTestStatus.Ok : StoreTestStatus.Empty;
             record.Results = listings.Count;

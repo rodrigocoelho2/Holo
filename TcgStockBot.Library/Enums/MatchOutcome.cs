@@ -46,6 +46,18 @@ public enum MatchOutcome
     /// sets: probably another game ("Flesh &amp; Blood Booster Display" for a Pokémon task).
     /// </summary>
     OtherGame,
+
+    /// <summary>The right game and format, but of another set than the ones the task wants.</summary>
+    OtherSet,
+
+    /// <summary>Not a sealed product: sleeves, a single card, a code card, merchandise, an event entry.</summary>
+    NotAProduct,
+
+    /// <summary>It may be the product, but something is odd (translated set name, lot, absurd price...): the owner decides.</summary>
+    Review,
+
+    /// <summary>The owner said "Not this".</summary>
+    NotThis,
 }
 
 /// <summary>
@@ -69,5 +81,6 @@ public static class MatchOutcomeExtensions
     /// <returns>False for missing / excluded keywords and the wrong language.</returns>
     public static bool IsRelevant(this MatchOutcome outcome) =>
         outcome is not (MatchOutcome.MissingKeyword or MatchOutcome.ExcludedKeyword or MatchOutcome.NotEnglish or MatchOutcome.NotJapanese
-            or MatchOutcome.OtherKind or MatchOutcome.OtherGame);
+            or MatchOutcome.OtherKind or MatchOutcome.OtherGame or MatchOutcome.OtherSet or MatchOutcome.NotAProduct or MatchOutcome.Review
+            or MatchOutcome.NotThis);
 }

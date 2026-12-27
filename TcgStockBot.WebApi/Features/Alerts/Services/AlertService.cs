@@ -56,7 +56,7 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<StockAlert>> SelectNewAlertsAsync(IReadOnlyList<StockAlert> currentMatches, IReadOnlySet<string> completedSearches)
+    public async Task<IReadOnlyList<StockAlert>> SelectNewAlertsAsync(IReadOnlyList<StockAlert> currentMatches, IReadOnlySet<string> completedSearches, IReadOnlySet<string>? quiet = null)
     {
         await _stateLock.WaitAsync();
         try
@@ -78,12 +78,20 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
             {
                 if (!state.TryGetValue(match.Key, out var memory))
                 {
-                    newAlerts.Add(match);
+                    if (quiet?.Contains(match.Key) != true)
+                    {
+                        newAlerts.Add(match);
+                    }
+
                     state[match.Key] = new AlertMemory { AlertedAt = _timeProvider.GetUtcNow(), Price = match.Listing.Price };
                 }
                 else if (IsPriceDrop(memory.Price, match.Listing.Price))
                 {
-                    newAlerts.Add(match with { PreviousPrice = memory.Price });
+                    if (quiet?.Contains(match.Key) != true)
+                    {
+                        newAlerts.Add(match with { PreviousPrice = memory.Price });
+                    }
+
                     memory.Price = match.Listing.Price;
                 }
                 else if (memory.Price is null)

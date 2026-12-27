@@ -34,8 +34,9 @@ internal interface IAlertService
     /// </summary>
     /// <param name="currentMatches">Every match found this cycle.</param>
     /// <param name="completedSearches">The <see cref="StockAlert.SearchKey"/> of each search that succeeded.</param>
+    /// <param name="quiet">The <see cref="StockAlert.Key"/> of matches to remember without an alert: the owner already knows them.</param>
     /// <returns>The new alerts.</returns>
-    Task<IReadOnlyList<StockAlert>> SelectNewAlertsAsync(IReadOnlyList<StockAlert> currentMatches, IReadOnlySet<string> completedSearches);
+    Task<IReadOnlyList<StockAlert>> SelectNewAlertsAsync(IReadOnlyList<StockAlert> currentMatches, IReadOnlySet<string> completedSearches, IReadOnlySet<string>? quiet = null);
 
     /// <summary>
     /// Adds sent alerts to the history.

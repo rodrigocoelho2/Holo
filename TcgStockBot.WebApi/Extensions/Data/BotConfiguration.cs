@@ -1,3 +1,4 @@
+using TcgStockBot.Library.Enums;
 using TcgStockBot.WebApi.Features.StockTasks.Models.Entities;
 using TcgStockBot.WebApi.Features.Stores.Models.Entities;
 
@@ -30,6 +31,9 @@ public sealed class BotConfiguration
 
     /// <summary>Gets or sets the local hour (0–23) of the daily summary.</summary>
     public int DailySummaryHour { get; set; } = 9;
+
+    /// <summary>Gets or sets what to do with a translated set name that says no language.</summary>
+    public LocalSetNamePolicy LocalSetNames { get; set; } = LocalSetNamePolicy.Ask;
 
     /// <summary>Gets or sets the User-Agent sent to stores.</summary>
     public string UserAgent { get; set; } = "Holo/1.0 (personal stock alert)";

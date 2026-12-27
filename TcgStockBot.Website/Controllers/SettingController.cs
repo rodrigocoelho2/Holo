@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TcgStockBot.Sdk;
 using TcgStockBot.Sdk.Models;
@@ -25,6 +26,7 @@ public partial class SettingController(TcgStockBotClient apiClient) : WebsiteBas
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> SaveAsync([FromBody] SettingSaveRequest item)
     {
         var model = new SettingModel(ApiClient);

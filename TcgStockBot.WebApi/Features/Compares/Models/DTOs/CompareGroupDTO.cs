@@ -1,4 +1,5 @@
 using TcgStockBot.Library.Enums;
+using TcgStockBot.Library.Identity;
 using TcgStockBot.WebApi.Features.PriceHistories.Models.DTOs;
 
 namespace TcgStockBot.WebApi.Features.Compares.Models.DTOs;
@@ -109,6 +110,9 @@ public sealed class CompareListingDTO
 
     /// <summary>Gets or sets the price/stock changes, oldest first (only in CompareGet; empty in CompareList).</summary>
     public List<PricePointDTO> Points { get; set; } = [];
+
+    /// <summary>Gets or sets why the listing is in this product; empty for a manual correction.</summary>
+    public IReadOnlyList<MatchReason> Reasons { get; set; } = [];
 }
 
 /// <summary>

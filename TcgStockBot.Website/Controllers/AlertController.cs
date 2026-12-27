@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TcgStockBot.Sdk;
 using TcgStockBot.Website.Model.Alerts;
@@ -23,6 +24,7 @@ public partial class AlertController(TcgStockBotClient apiClient) : WebsiteBaseC
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ResetAsync()
     {
         var model = new AlertModel(ApiClient);
@@ -33,6 +35,7 @@ public partial class AlertController(TcgStockBotClient apiClient) : WebsiteBaseC
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ClearAsync()
     {
         var model = new AlertModel(ApiClient);

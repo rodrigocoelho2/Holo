@@ -11,6 +11,9 @@ using TcgStockBot.WebApi.Features.Alerts.Repositories;
 using TcgStockBot.WebApi.Features.Alerts.Services;
 using TcgStockBot.WebApi.Features.Compares.Repositories;
 using TcgStockBot.WebApi.Features.Compares.Services;
+using TcgStockBot.WebApi.Features.Finders.Services;
+using TcgStockBot.WebApi.Features.Lessons.Repositories;
+using TcgStockBot.WebApi.Features.Lessons.Services;
 using TcgStockBot.WebApi.Features.Monitors.Services;
 using TcgStockBot.WebApi.Features.Notifications.Models;
 using TcgStockBot.WebApi.Features.Notifications.Services;
@@ -174,6 +177,16 @@ internal static class TcgStockBotStartup
         // Sets
         services.AddSingleton<ISetRepository, SetRepository>();
         services.AddSingleton<ISetService, SetService>();
+
+        services.AddSingleton<ILearnedSetRepository, LearnedSetRepository>();
+
+        // Lessons
+        services.AddSingleton<ILessonRepository, LessonRepository>();
+        services.AddSingleton<ILessonService, LessonService>();
+        services.AddSingleton<IProductMatcherFactory, ProductMatcherFactory>();
+
+        // Finders
+        services.AddSingleton<IFinderService, FinderService>();
 
         // Compares
         services.AddSingleton<ICompareOverrideRepository, CompareOverrideRepository>();

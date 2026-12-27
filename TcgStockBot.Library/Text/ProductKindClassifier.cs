@@ -55,6 +55,9 @@ public static partial class ProductKindClassifier
         (new("booster-pack", "Booster"), static title => HasAny(title, "booster pack", "booster", "boosters", "pack")),
     ];
 
+    /// <summary>Kinds only the product identity tells apart (TcgStockBot.Library.Identity).</summary>
+    private static readonly ProductKind[] IdentityKinds = [new("blister", "Blister"), new("draft-booster-display", "Draft / Set Booster Display")];
+
     /// <summary>Words that never tell two products apart: game, series, language, store and marketing noise.</summary>
     private static readonly HashSet<string> NoiseWords =
     [
@@ -70,7 +73,15 @@ public static partial class ProductKindClassifier
 
     /// <summary>Gets every kind, most specific first, ending with <see cref="Other"/>.</summary>
     public static IReadOnlyList<ProductKind> Kinds { get; } =
-        [.. Rules.Select(static rule => rule.Kind).DistinctBy(static kind => kind.Code), Other];
+        [.. Rules.Select(static rule => rule.Kind).Concat(IdentityKinds).DistinctBy(static kind => kind.Code), Other];
+
+    /// <summary>
+    /// The kind of a code.
+    /// </summary>
+    /// <param name="code">The kind code.</param>
+    /// <returns>The kind, or <see cref="Other"/> for an unknown code.</returns>
+    public static ProductKind Get(string code) =>
+        Kinds.FirstOrDefault(kind => kind.Code.Equals(code, StringComparison.OrdinalIgnoreCase)) ?? Other;
 
     /// <summary>
     /// Classifies one title.
@@ -96,8 +107,7 @@ public static partial class ProductKindClassifier
     /// </summary>
     /// <param name="code">The kind code.</param>
     /// <returns>The label, or the <see cref="Other"/> label for an unknown code.</returns>
-    public static string LabelOf(string code) =>
-        Rules.Select(static rule => rule.Kind).FirstOrDefault(kind => kind.Code.Equals(code, StringComparison.OrdinalIgnoreCase))?.Label ?? Other.Label;
+    public static string LabelOf(string code) => Get(code).Label;
 
     /// <summary>
     /// The words that tell two products of the same kind apart: the title without the set name, the kind's own words,

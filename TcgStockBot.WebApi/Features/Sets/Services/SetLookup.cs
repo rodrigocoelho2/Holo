@@ -1,4 +1,5 @@
 using TcgStockBot.Library.Enums;
+using TcgStockBot.Library.Identity;
 using TcgStockBot.Library.Text;
 using TcgStockBot.WebApi.Features.Sets.Models.Entities;
 using TcgStockBot.WebApi.Features.StockTasks.Models.Entities;
@@ -21,13 +22,30 @@ internal sealed class SetLookup
     /// </summary>
     /// <param name="sets">The sets.</param>
     /// <param name="byTask">The set each task watches (from the releases), by task id.</param>
-    public SetLookup(IEnumerable<TcgSet> sets, IReadOnlyDictionary<string, TcgSet>? byTask = null)
+    /// <param name="learnedNames">Names the stores write next to one game only.</param>
+    public SetLookup(IEnumerable<TcgSet> sets, IReadOnlyDictionary<string, TcgSet>? byTask = null, IReadOnlyDictionary<string, TcgGame>? learnedNames = null)
     {
         var list = sets.Where(static set => set.Id.Length > 0).ToList();
         _byId = list.DistinctBy(static set => set.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(static set => set.Id, StringComparer.OrdinalIgnoreCase);
+        foreach (var set in list)
+        {
+            foreach (var oldId in set.OldIds)
+            {
+                _byId.TryAdd(oldId, set);
+            }
+        }
+
         _phrases = list.SelectMany(static set => Phrases(set).Select(phrase => (set, phrase))).ToLookup(static item => item.set.Game);
         _byTask = byTask ?? new Dictionary<string, TcgSet>();
+        Catalog = new IdentityCatalog(list.SelectMany(IdentityPhrases), learnedNames);
+        Identifier = new ProductIdentifier(Catalog);
     }
+
+    /// <summary>Gets how these sets are written, for the identifier.</summary>
+    public IdentityCatalog Catalog { get; }
+
+    /// <summary>Gets the identifier that knows these sets.</summary>
+    public ProductIdentifier Identifier { get; }
 
     /// <summary>Gets an empty lookup.</summary>
     public static SetLookup Empty { get; } = new([]);
@@ -87,8 +105,19 @@ internal sealed class SetLookup
             phrases.Add(code.Replace(" ", string.Empty, StringComparison.Ordinal));
         }
 
-        phrases.AddRange(set.Aliases.Select(Words));
+        phrases.AddRange(set.Aliases.Concat(set.LocalNames).Select(Words));
         return phrases.Where(static phrase => phrase.Length > 0).Distinct();
+    }
+
+    /// <summary>How the identifier recognises a set: the same phrases, telling the translated names apart.</summary>
+    private static IEnumerable<SetPhrase> IdentityPhrases(TcgSet set)
+    {
+        var code = ProductIdentifier.Normalize(set.Code ?? string.Empty);
+        var own = set.Aliases.Prepend(set.Name).Select(ProductIdentifier.Normalize).Concat([code, code.Replace(" ", string.Empty, StringComparison.Ordinal)])
+            .Where(static phrase => phrase.Length > 0).Distinct().ToList();
+        return own.Select(phrase => new SetPhrase(phrase, set.Id, set.Name, set.Game, set.Series))
+            .Concat(set.LocalNames.Select(ProductIdentifier.Normalize).Except(own)
+                .Select(phrase => new SetPhrase(phrase, set.Id, set.Name, set.Game, set.Series, Local: true)));
     }
 
     /// <summary>

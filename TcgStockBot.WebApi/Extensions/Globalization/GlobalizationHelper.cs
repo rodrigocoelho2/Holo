@@ -83,8 +83,14 @@ internal sealed class GlobalizationHelper : IGlobalizationHelper
         [nameof(TranslationKeys.DiscordTaken)] = "That Discord account is already linked to another account.",
         [nameof(TranslationKeys.DiscordInvalid)] = "isn't a Discord account.",
         [nameof(TranslationKeys.DiscordNeedsPassword)] = "Discord is the only way into this account. Set a password before unlinking it.",
+        [nameof(TranslationKeys.WordsNotInTitle)] = "must be in the title of the product.",
+        [nameof(TranslationKeys.WordsOnlyHide)] = "can only hide when it is about words. Say that one product is right instead.",
 
         // Field labels
+        ["Words"] = "Words",
+        ["Answer"] = "The answer",
+        ["StoreName"] = "Store",
+        ["Title"] = "Title",
         ["Identifier"] = "Id",
         ["DiscordId"] = "Discord account",
         ["Name"] = "Name",

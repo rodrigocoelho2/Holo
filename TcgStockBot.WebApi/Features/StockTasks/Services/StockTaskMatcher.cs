@@ -40,10 +40,20 @@ internal static class StockTaskMatcher
     /// <param name="title">The listing title.</param>
     /// <param name="msrp">The MSRP table.</param>
     /// <returns>The price check.</returns>
-    public static PriceCheck PriceFor(StockTask task, string title, MsrpLookup? msrp)
+    public static PriceCheck PriceFor(StockTask task, string title, MsrpLookup? msrp) =>
+        PriceFor(task, ProductKindClassifier.Classify(title), title, msrp);
+
+    /// <summary>
+    /// The MSRP and price limit of a product whose kind is known.
+    /// </summary>
+    /// <param name="task">The task.</param>
+    /// <param name="kind">The product kind.</param>
+    /// <param name="title">The listing title.</param>
+    /// <param name="msrp">The MSRP table.</param>
+    /// <returns>The price check.</returns>
+    public static PriceCheck PriceFor(StockTask task, ProductKind kind, string title, MsrpLookup? msrp)
     {
-        var kind = ProductKindClassifier.Classify(title);
-        var reference = (msrp ?? MsrpLookup.Empty).Find(title, $"{task.Name} {GameWords(task.Game)}");
+        var reference = (msrp ?? MsrpLookup.Empty).Find(kind, title, $"{task.Name} {GameWords(task.Game)}");
         decimal? fixedMax = task.MaxPrice > 0 ? task.MaxPrice : null;
         var limit = task.PriceRule == PriceRule.Msrp && reference is not null
             ? Math.Round(reference.Price * (100 + task.MsrpTolerancePercent) / 100m, 2, MidpointRounding.AwayFromZero)
@@ -122,6 +132,18 @@ internal static class StockTaskMatcher
             }
         }
 
+        return PriceOutcome(listing, price.Limit, languageToConfirm && unmarkedLanguage == UnmarkedLanguagePolicy.Confirm);
+    }
+
+    /// <summary>
+    /// The outcome of the right product: its stock, its price and the task's limit.
+    /// </summary>
+    /// <param name="listing">The listing.</param>
+    /// <param name="limit">The highest price that alerts, or null when there is none.</param>
+    /// <param name="confirmLanguage">Whether the language is still to be checked on the page.</param>
+    /// <returns>The outcome.</returns>
+    internal static MatchOutcome PriceOutcome(StoreListing listing, decimal? limit, bool confirmLanguage)
+    {
         if (!listing.InStock)
         {
             return MatchOutcome.OutOfStock;
@@ -133,19 +155,17 @@ internal static class StockTaskMatcher
             return MatchOutcome.NoPrice;
         }
 
-        if (price.Limit is null)
+        if (limit is null)
         {
             return MatchOutcome.NoMsrp;
         }
 
-        if (listing.Price > price.Limit)
+        if (listing.Price > limit)
         {
             return MatchOutcome.AboveMaxPrice;
         }
 
-        return languageToConfirm && unmarkedLanguage == UnmarkedLanguagePolicy.Confirm
-            ? MatchOutcome.MatchLanguageToConfirm
-            : MatchOutcome.Match;
+        return confirmLanguage ? MatchOutcome.MatchLanguageToConfirm : MatchOutcome.Match;
     }
 
     /// <summary>
@@ -163,7 +183,8 @@ internal static class StockTaskMatcher
         return GameNames(task.Game).Any(name => padded.Contains($" {name} ", StringComparison.Ordinal)) || sets.Find(task.Game, title) is not null;
     }
 
-    private static string[] GameNames(TcgGame game) => game switch
+    /// <summary>How titles name a game.</summary>
+    internal static string[] GameNames(TcgGame game) => game switch
     {
         TcgGame.Pokemon => ["pokemon", "pkm"],
         TcgGame.OnePiece => ["one piece"],
@@ -179,7 +200,7 @@ internal static class StockTaskMatcher
     /// ("booster box|booster display" = either one), and an alternative ending in "*" matches the start of a word
     /// ("op*" matches "OP-15" and "OP10").
     /// </summary>
-    private static bool ContainsPhrase(string normalizedTitle, string keyword)
+    internal static bool ContainsPhrase(string normalizedTitle, string keyword)
     {
         var paddedTitle = $" {normalizedTitle} ";
         var alternatives = keyword.Split('|')

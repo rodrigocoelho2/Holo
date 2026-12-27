@@ -1,3 +1,4 @@
+using TcgStockBot.Library.Enums;
 using TcgStockBot.WebApi.Features.Settings.Models.Entities;
 
 namespace TcgStockBot.WebApi.Features.Settings.Models.DTOs;
@@ -28,6 +29,9 @@ public sealed class SettingSaveRequest
     /// <summary>Gets or sets the local hour (0–23) of the daily summary.</summary>
     public int DailySummaryHour { get; set; } = 9;
 
+    /// <summary>Gets or sets what to do with a translated set name that says no language ("Oscuridad Absoluta").</summary>
+    public LocalSetNamePolicy LocalSetNames { get; set; } = LocalSetNamePolicy.Ask;
+
     /// <summary>
     /// Maps the request to the entity, keeping the current pause state.
     /// </summary>
@@ -43,5 +47,6 @@ public sealed class SettingSaveRequest
         AutoDisableAfterFailures = AutoDisableAfterFailures,
         DailySummaryEnabled = DailySummaryEnabled,
         DailySummaryHour = DailySummaryHour,
+        LocalSetNames = LocalSetNames,
     };
 }

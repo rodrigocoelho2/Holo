@@ -142,4 +142,10 @@ public enum TranslationKeys
 
     /// <summary>Push subscription keys that are not a P-256 key and a 16-byte secret.</summary>
     PushKeysInvalid,
+
+    /// <summary>The words of a lesson are not in the title it is about.</summary>
+    WordsNotInTitle,
+
+    /// <summary>A lesson about words can only hide.</summary>
+    WordsOnlyHide,
 }

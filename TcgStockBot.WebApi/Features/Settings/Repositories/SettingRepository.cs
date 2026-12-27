@@ -23,6 +23,7 @@ internal sealed class SettingRepository(BotDataContext dataContext) : Repository
             AutoDisableAfterFailures = configuration.AutoDisableAfterFailures,
             DailySummaryEnabled = configuration.DailySummaryEnabled,
             DailySummaryHour = configuration.DailySummaryHour,
+            LocalSetNames = configuration.LocalSetNames,
         });
     }
 
@@ -39,6 +40,7 @@ internal sealed class SettingRepository(BotDataContext dataContext) : Repository
             configuration.AutoDisableAfterFailures = item.AutoDisableAfterFailures;
             configuration.DailySummaryEnabled = item.DailySummaryEnabled;
             configuration.DailySummaryHour = item.DailySummaryHour;
+            configuration.LocalSetNames = item.LocalSetNames;
         }, CancellationToken.None);
 
         return item;

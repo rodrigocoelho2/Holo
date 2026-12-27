@@ -22,6 +22,9 @@ public sealed class StockTaskDTO
 
     /// <summary>The product kinds wanted; empty means every kind.</summary>
     public List<string> Kinds { get; set; } = [];
+
+    /// <summary>Gets or sets the sets wanted (see SetList); empty = any set.</summary>
+    public List<string> SetIds { get; set; } = [];
     public TaskLanguage Language { get; set; }
     public TcgGame Game { get; set; }
 }
@@ -47,6 +50,9 @@ public sealed class StockTaskSaveRequest
 
     /// <summary>The product kinds wanted; empty means every kind.</summary>
     public List<string> Kinds { get; set; } = [];
+
+    /// <summary>Gets or sets the sets wanted (see SetList); empty = any set.</summary>
+    public List<string> SetIds { get; set; } = [];
     public TaskLanguage Language { get; set; } = TaskLanguage.English;
     public TcgGame Game { get; set; } = TcgGame.Pokemon;
 }

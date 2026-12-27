@@ -16,9 +16,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Identity\Data\*.tsv" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\TcgStockBot.Library\TcgStockBot.Library.csproj" />
     <ProjectReference Include="..\TcgStockBot.Sdk\TcgStockBot.Sdk.csproj" />
     <ProjectReference Include="..\TcgStockBot.WebApi\TcgStockBot.WebApi.csproj" />
+    <ProjectReference Include="..\TcgStockBot.Website\TcgStockBot.Website.csproj" />
   </ItemGroup>
 
 </Project>

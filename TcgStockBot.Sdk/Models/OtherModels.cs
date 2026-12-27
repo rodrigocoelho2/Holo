@@ -30,6 +30,7 @@ public sealed class SettingDTO
     public int AutoDisableAfterFailures { get; set; }
     public bool DailySummaryEnabled { get; set; }
     public int DailySummaryHour { get; set; }
+    public LocalSetNamePolicy LocalSetNames { get; set; }
 }
 
 /// <summary>Input of SettingSave.</summary>
@@ -42,6 +43,7 @@ public sealed class SettingSaveRequest
     public int AutoDisableAfterFailures { get; set; } = 6;
     public bool DailySummaryEnabled { get; set; }
     public int DailySummaryHour { get; set; } = 9;
+    public LocalSetNamePolicy LocalSetNames { get; set; } = LocalSetNamePolicy.Ask;
 }
 
 /// <summary>State of the notification channels (mirror of the WebApi NotificationDTO).</summary>

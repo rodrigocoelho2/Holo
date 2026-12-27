@@ -22,6 +22,15 @@ public sealed class AlertServiceTests : IDisposable
         searches.Select(static search => StockAlert.SearchKey(search.Store, search.Task)).ToHashSet();
 
     [Fact]
+    public async Task QuietMatch_IsRemembered_WithoutAnAlert()
+    {
+        var searched = Searched(("Shop", "etb"));
+
+        Assert.Empty(await _service.SelectNewAlertsAsync([Alert()], searched, new HashSet<string> { Alert().Key }));
+        Assert.Empty(await _service.SelectNewAlertsAsync([Alert()], searched));   // already known
+    }
+
+    [Fact]
     public async Task SameMatchTwice_AlertsOnlyOnce()
     {
         var searched = Searched(("Shop", "etb"));

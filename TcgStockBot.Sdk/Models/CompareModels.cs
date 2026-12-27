@@ -1,4 +1,5 @@
 using TcgStockBot.Library.Enums;
+using TcgStockBot.Library.Identity;
 
 namespace TcgStockBot.Sdk.Models;
 
@@ -50,6 +51,7 @@ public sealed class CompareListingDTO
     public decimal? Price30DaysAgo { get; set; }
     public string? ImageUrl { get; set; }
     public List<PricePointDTO> Points { get; set; } = [];
+    public IReadOnlyList<MatchReason> Reasons { get; set; } = [];
 }
 
 /// <summary>Input of CompareAssign.</summary>

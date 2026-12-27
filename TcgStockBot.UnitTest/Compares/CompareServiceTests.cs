@@ -3,6 +3,9 @@ using TcgStockBot.WebApi.Extensions.Globalization;
 using TcgStockBot.WebApi.Features.Compares.Models.DTOs;
 using TcgStockBot.WebApi.Features.Compares.Repositories;
 using TcgStockBot.WebApi.Features.Compares.Services;
+using TcgStockBot.WebApi.Features.Lessons.Models.Entities;
+using TcgStockBot.WebApi.Features.Lessons.Repositories;
+using TcgStockBot.WebApi.Features.Lessons.Services;
 using TcgStockBot.WebApi.Features.Msrps.Repositories;
 using TcgStockBot.WebApi.Features.Msrps.Services;
 using TcgStockBot.WebApi.Features.PriceHistories.Models.Entities;
@@ -12,9 +15,11 @@ using TcgStockBot.WebApi.Features.Releases.Models.Entities;
 using TcgStockBot.WebApi.Features.Releases.Repositories;
 using TcgStockBot.WebApi.Features.Sets.Repositories;
 using TcgStockBot.WebApi.Features.Sets.Services;
+using TcgStockBot.WebApi.Features.Settings.Repositories;
 using TcgStockBot.Library.Enums;
 using TcgStockBot.WebApi.Features.StockTasks.Models.Entities;
 using TcgStockBot.WebApi.Features.StockTasks.Repositories;
+using TcgStockBot.WebApi.Features.StockTasks.Services;
 
 namespace TcgStockBot.UnitTest.Compares;
 
@@ -28,13 +33,17 @@ public sealed class CompareServiceTests : IDisposable
     private readonly FakeTaskRepository _tasks = new();
     private readonly CompareService _service;
     private readonly ReleaseRepository _releases;
+    private readonly LessonRepository _lessons;
 
     public CompareServiceTests()
     {
         _history = new PriceHistoryService(new PriceHistoryRepository(_data.Context), new GlobalizationHelper(), TimeProvider.System);
         _releases = new ReleaseRepository(_data.Context);
-        _service = new CompareService(_history, _tasks, new CompareOverrideRepository(_data.Context), new MsrpService(new MsrpRepository(_data.Context)),
-            new SetService(new SetRepository(), _releases), new GlobalizationHelper());
+        _lessons = new LessonRepository(_data.Context);
+        _service = new CompareService(_history, _tasks, new CompareOverrideRepository(_data.Context), 
+            new ProductMatcherFactory(new SetService(new SetRepository(), _releases, new LearnedSetRepository(_data.Context)), new MsrpService(new MsrpRepository(_data.Context)),
+                new LessonService(_lessons, new GlobalizationHelper(), TimeProvider.System), new SettingRepository(_data.Context)),
+            new GlobalizationHelper());
         _tasks.Items.Add(new StockTask { Id = "set-pitch-black", Name = "Pokémon Pitch Black (EN)", RequiredKeywords = ["pitch black"] });
         _tasks.Items.Add(new StockTask { Id = "set-chaos-rising", Name = "Pokémon Chaos Rising (EN)", RequiredKeywords = ["chaos rising"] });
         _tasks.Items.Add(new StockTask { Id = "pkm-etb", Name = "Pokémon Elite Trainer Box", RequiredKeywords = ["elite trainer box|etb"] });
@@ -66,6 +75,37 @@ public sealed class CompareServiceTests : IDisposable
         Assert.Contains(groups, static group => group.Title == "Pitch Black · Booster Display");
         Assert.Contains(groups, static group => group.Title == "Chaos Rising · Elite Trainer Box");
         Assert.Empty(etb.Listings.SelectMany(static listing => listing.Points));   // the list has no points
+    }
+
+    [Fact]
+    public async Task SpanishSetName_IsTheSameProduct_AndWhatNoTaskWantsIsLeftOut()
+    {
+        _tasks.Items.Add(new StockTask { Id = "pkm-box", Name = "Pokémon Booster Display", Kinds = ["booster-display"] });
+        await _history.RecordAsync([
+            Seen("Loja A", "Pokémon Pitch Black Booster Box (EN)", 219m, task: "pkm-box"),
+            Seen("Loja B", "Booster Box Oscuridad Absoluta 36 sobres - Inglés", 210m, task: "pkm-box"),
+            Seen("Loja B", "Booster Box Oscuridad Absoluta 36 sobres", 180m, task: "pkm-box"),              // no language: to decide
+            Seen("Loja C", "Digimon Booster Box", 90m, task: "pkm-box"),
+        ]);
+
+        var group = Assert.Single(await ListAsync());
+
+        Assert.Equal("Pitch Black · Booster Display", group.Title);
+        Assert.Equal(["Loja B", "Loja A"], group.Listings.Select(static listing => listing.StoreName));
+        Assert.All(group.Listings, static listing => Assert.NotEmpty(listing.Reasons));
+    }
+
+    [Fact]
+    public async Task NotThis_LeavesTheListingOut_UntilUndone()
+    {
+        await _history.RecordAsync([Seen("Loja A", "Pitch Black Elite Trainer Box", 69.99m)]);
+        var listing = Assert.Single(Assert.Single(await ListAsync()).Listings);
+        await _lessons.WriteAsync(lessons => lessons.Add(new Lesson { Id = "1", Answer = LessonAnswer.NotThis, StoreName = listing.StoreName, Title = listing.Title, Url = listing.Url }));
+
+        Assert.Empty(await ListAsync());
+
+        await _lessons.WriteAsync(static lessons => lessons[0].UndoneAt = DateTimeOffset.UtcNow);
+        Assert.Single(await ListAsync());
     }
 
     [Fact]

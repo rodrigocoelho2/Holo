@@ -1,5 +1,6 @@
 using System.Globalization;
 using TcgStockBot.Library.Enums;
+using TcgStockBot.Library.Identity;
 using TcgStockBot.Library.Services;
 using TcgStockBot.Library.Text;
 using TcgStockBot.Library.Validation;
@@ -14,6 +15,7 @@ using TcgStockBot.WebApi.Features.Sets.Models.Entities;
 using TcgStockBot.WebApi.Features.Sets.Services;
 using TcgStockBot.WebApi.Features.StockTasks.Models.Entities;
 using TcgStockBot.WebApi.Features.StockTasks.Repositories;
+using TcgStockBot.WebApi.Features.StockTasks.Services;
 
 namespace TcgStockBot.WebApi.Features.Compares.Services;
 
@@ -22,20 +24,18 @@ namespace TcgStockBot.WebApi.Features.Compares.Services;
 /// (<see cref="ProductKindClassifier"/>), unless a manual correction in compare-overrides.json says otherwise. The set is
 /// the one the title names (<see cref="SetLookup"/>), else the one the task is about; a listing of an unknown set is
 /// grouped by its task. Listings whose task no longer exists (or that were recorded before tasks were remembered) are
-/// left out.
+/// left out, and so are the ones that no task of theirs would show today: the history keeps them, the products don't.
 /// </summary>
 /// <param name="priceHistoryService">The price histories.</param>
 /// <param name="stockTaskRepository">The tasks (set names).</param>
 /// <param name="compareOverrideRepository">Manual corrections.</param>
-/// <param name="msrpService">MSRP reference prices.</param>
-/// <param name="setService">The sets of every game.</param>
+/// <param name="matcherFactory">Builds the matcher, with the sets and the MSRPs.</param>
 /// <param name="globalizationHelper">Translations.</param>
 internal sealed class CompareService(
     IPriceHistoryService priceHistoryService,
     IStockTaskRepository stockTaskRepository,
     ICompareOverrideRepository compareOverrideRepository,
-    IMsrpService msrpService,
-    ISetService setService,
+    IProductMatcherFactory matcherFactory,
     IGlobalizationHelper globalizationHelper) : ICompareService
 {
     /// <summary>The CompareAssign target that makes a listing a product of its own.</summary>
@@ -53,7 +53,7 @@ internal sealed class CompareService(
     /// </summary>
     private static readonly HashSet<string> KindsWithVariants = new(StringComparer.OrdinalIgnoreCase)
     {
-        "checklane-blister", "blister-2", "blister-3", "tin", "ex-box", "premium-collection", "collection", "deck", "commander-deck", "other",
+        "checklane-blister", "blister", "blister-2", "blister-3", "tin", "ex-box", "premium-collection", "collection", "deck", "commander-deck", "other",
     };
 
     private static readonly CultureInfo Portuguese = CultureInfo.GetCultureInfo("pt-PT");
@@ -61,13 +61,12 @@ internal sealed class CompareService(
     private readonly IPriceHistoryService _priceHistoryService = priceHistoryService;
     private readonly IStockTaskRepository _stockTaskRepository = stockTaskRepository;
     private readonly ICompareOverrideRepository _compareOverrideRepository = compareOverrideRepository;
-    private readonly IMsrpService _msrpService = msrpService;
-    private readonly ISetService _setService = setService;
+    private readonly IProductMatcherFactory _matcherFactory = matcherFactory;
     private readonly IGlobalizationHelper _globalizationHelper = globalizationHelper;
 
     /// <inheritdoc />
     public async Task<ServiceApiResponse<List<CompareGroupDTO>>> ListAsync() =>
-        ServiceApiResponse<List<CompareGroupDTO>>.Success(await BuildGroupsAsync(withPoints: false));
+        ServiceApiResponse<List<CompareGroupDTO>>.Success(await BuildGroupsAsync(withPoints: false, await _matcherFactory.CreateAsync()));
 
     /// <inheritdoc />
     public async Task<ServiceApiResponse<CompareGroupDTO>> GetAsync(string identifier)
@@ -78,7 +77,9 @@ internal sealed class CompareService(
                 .AddErrorRange([await _globalizationHelper.ValidationErrorAsync(FieldIdentifier, nameof(TranslationKeys.RequiredField))]);
         }
 
-        var group = (await BuildGroupsAsync(withPoints: true)).FirstOrDefault(group => group.Key.Equals(identifier.Trim(), StringComparison.OrdinalIgnoreCase));
+        var matcher = await _matcherFactory.CreateAsync();
+        var key = CurrentKey(identifier.Trim(), matcher.Sets);
+        var group = (await BuildGroupsAsync(withPoints: true, matcher)).FirstOrDefault(group => group.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
         return group is null
             ? ServiceApiResponse<CompareGroupDTO>.NotFound(await _globalizationHelper.TranslateAsync(nameof(TranslationKeys.NoRecordsFound), identifier))
             : ServiceApiResponse<CompareGroupDTO>.Success(group);
@@ -89,9 +90,10 @@ internal sealed class CompareService(
     {
         var entries = await _priceHistoryService.SnapshotAsync();
         var tasks = await TasksAsync();
-        var sets = await _setService.LookupAsync();
+        var matcher = await _matcherFactory.CreateAsync();
+        var sets = matcher.Sets;
         var historyKey = (item.HistoryKey ?? string.Empty).Trim().ToLowerInvariant();
-        var groupKey = (item.GroupKey ?? string.Empty).Trim();
+        var groupKey = CurrentKey((item.GroupKey ?? string.Empty).Trim(), sets);
 
         var validationErrors = await ValidateAssignAsync(historyKey, groupKey, entries, tasks, sets);
         if (validationErrors.Count > 0)
@@ -100,7 +102,7 @@ internal sealed class CompareService(
         }
 
         var overrides = await _compareOverrideRepository.ListAsync();
-        var automatic = AutomaticGroupKey(entries[historyKey], tasks, sets);
+        var automatic = AutomaticGroupKey(entries[historyKey], tasks, matcher)?.Key;
 
         if (groupKey.Length == 0 || groupKey.Equals(automatic, StringComparison.OrdinalIgnoreCase))
         {
@@ -117,42 +119,56 @@ internal sealed class CompareService(
 
     /// <summary>
     /// The automatic group of a listing: "set:{set}|{kind}|{variant}" when its set is known (the variant only for kinds
-    /// with variants), else "{task}|{kind}|{variant}" for its first existing task.
+    /// with variants), else "{task}|{kind}|{variant}", for its first task that would show it today.
     /// </summary>
     /// <param name="entry">The listing's price history.</param>
     /// <param name="tasks">The tasks by id.</param>
-    /// <param name="sets">The sets.</param>
-    /// <returns>The group key, or null when no task of the listing exists any more.</returns>
-    internal static string? AutomaticGroupKey(PriceHistoryEntry entry, IReadOnlyDictionary<string, StockTask> tasks, SetLookup sets)
+    /// <param name="matcher">The matcher.</param>
+    /// <returns>The group key and why the listing is in it, or null when no task shows it.</returns>
+    internal static (string Key, IReadOnlyList<MatchReason> Reasons)? AutomaticGroupKey(PriceHistoryEntry entry, IReadOnlyDictionary<string, StockTask> tasks, ProductMatcher matcher)
     {
-        var task = FirstTask(entry, tasks);
-        if (task is null)
+        var price = entry.Points.Count > 0 ? entry.Points[^1].Price : (decimal?)null;
+        var shown = entry.StockTaskIds.Select(id => tasks.GetValueOrDefault(id)).OfType<StockTask>()
+            .Select(task => (Task: task, Judgement: matcher.Judge(task, entry.StoreName, entry.Title, entry.Url, price)))
+            .FirstOrDefault(static item => item.Judgement.Hidden is null);
+        if (shown.Task is null)
         {
             return null;
         }
 
-        var kind = ProductKindClassifier.Classify(entry.Title);
-        var set = sets.Find(task.Game, entry.Title) ?? sets.ForTask(task);
+        var (task, judgement) = shown;
+        var identity = judgement.Identity;
+        var kind = identity.Kind;
+        var set = matcher.Sets.Get(identity.Set?.SetId ?? string.Empty) ?? matcher.Sets.ForTask(task);
         if (set is not null)
         {
-            var setVariant = KindsWithVariants.Contains(kind.Code) ? ProductKindClassifier.Variant(entry.Title, kind, SetWords(set, task)) : string.Empty;
-            return $"{SetPrefix}{set.Id}|{kind.Code}|{setVariant}".ToLowerInvariant();
+            var setVariant = KindsWithVariants.Contains(kind.Code) ? ProductKindClassifier.Variant(identity.FullName, kind, SetWords(set, task)) : string.Empty;
+            return ($"{SetPrefix}{set.Id}|{kind.Code}|{setVariant}".ToLowerInvariant(), judgement.Reasons);
         }
 
-        var variant = ProductKindClassifier.Variant(entry.Title, kind, SetWords(task));
-        return $"{task.Id}|{kind.Code}|{variant}".ToLowerInvariant();
+        var variant = ProductKindClassifier.Variant(identity.FullName, kind, SetWords(task));
+        return ($"{task.Id}|{kind.Code}|{variant}".ToLowerInvariant(), judgement.Reasons);
     }
+
+    /// <summary>
+    /// A group key with the identifier its set has now: a set that was learned, or came from a release, can be a built-in one
+    /// by the time somebody opens an old link or an old correction is read.
+    /// </summary>
+    private static string CurrentKey(string groupKey, SetLookup sets) =>
+        groupKey.StartsWith(SetPrefix, StringComparison.OrdinalIgnoreCase) && groupKey.Split('|') is { Length: 3 } parts && sets.Get(parts[0][SetPrefix.Length..]) is { } set
+            ? $"{SetPrefix}{set.Id}|{parts[1]}|{parts[2]}".ToLowerInvariant()
+            : groupKey;
 
     private static StockTask? FirstTask(PriceHistoryEntry entry, IReadOnlyDictionary<string, StockTask> tasks) =>
         entry.StockTaskIds.Select(id => tasks.GetValueOrDefault(id)).FirstOrDefault(static task => task is not null);
 
-    private async Task<List<CompareGroupDTO>> BuildGroupsAsync(bool withPoints)
+    private async Task<List<CompareGroupDTO>> BuildGroupsAsync(bool withPoints, ProductMatcher matcher)
     {
         var entries = await _priceHistoryService.SnapshotAsync();
         var tasks = await TasksAsync();
-        var sets = await _setService.LookupAsync();
+        var sets = matcher.Sets;
         var overrides = await _compareOverrideRepository.ListAsync();
-        var msrp = await _msrpService.LookupAsync();
+        var msrp = matcher.Msrp;
         var groups = new Dictionary<string, CompareGroupDTO>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var (historyKey, entry) in entries)
@@ -163,9 +179,10 @@ internal sealed class CompareService(
             }
 
             var isManual = overrides.TryGetValue(historyKey, out var overridden);
+            var automatic = isManual ? null : AutomaticGroupKey(entry, tasks, matcher);
             var groupKey = isManual
-                ? overridden!.Equals(Solo, StringComparison.OrdinalIgnoreCase) ? SoloPrefix + historyKey : overridden
-                : AutomaticGroupKey(entry, tasks, sets);
+                ? overridden!.Equals(Solo, StringComparison.OrdinalIgnoreCase) ? SoloPrefix + historyKey : CurrentKey(overridden, sets)
+                : automatic?.Key;
 
             if (groupKey is null)
             {
@@ -179,7 +196,9 @@ internal sealed class CompareService(
                 groups[groupKey] = group;
             }
 
-            group.Listings.Add(Listing(historyKey, entry, isManual, withPoints));
+            var listing = Listing(historyKey, entry, isManual, withPoints);
+            listing.Reasons = automatic?.Reasons ?? [];
+            group.Listings.Add(listing);
         }
 
         foreach (var group in groups.Values)
@@ -263,7 +282,9 @@ internal sealed class CompareService(
             ? null
             : group.Key.Split('|')[0];
         var task = taskId is null ? entry.StockTaskIds.Select(id => tasks.GetValueOrDefault(id)).FirstOrDefault(static task => task is not null) : tasks.GetValueOrDefault(taskId);
-        var reference = msrp.Find(entry.Title, task?.Name);
+        var parts = group.Key.Split('|');
+        var kind = group.Key.StartsWith(SoloPrefix, StringComparison.OrdinalIgnoreCase) || parts.Length < 2 ? ProductKindClassifier.Classify(entry.Title) : ProductKindClassifier.Get(parts[1]);
+        var reference = msrp.Find(kind, entry.Title, task?.Name);
         if (reference is null)
         {
             return;

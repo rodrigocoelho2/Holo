@@ -26,6 +26,9 @@ public sealed class TcgSet
     /// <summary>Gets or sets other ways stores write the set ("mega evolution 5").</summary>
     public List<string> Aliases { get; set; } = [];
 
+    /// <summary>Gets or sets the names of its translated editions ("oscuridad absoluta"): the same set, but maybe not in English.</summary>
+    public List<string> LocalNames { get; set; } = [];
+
     /// <summary>
     /// Gets or sets a value indicating whether the name is also the name of the series ("Mega Evolution",
     /// "Scarlet &amp; Violet"): it only counts when no other set of the game is named in the title.
@@ -35,4 +38,12 @@ public sealed class TcgSet
     /// <summary>Gets or sets the release (releases.json) merged into this set, or null for a set only the app knows.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? ReleaseId { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the app learned it from the stores (learned-sets.json).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Learned { get; set; }
+
+    /// <summary>Gets or sets the earlier identifiers of the set, so product pages and corrections made under them keep working.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public List<string> OldIds { get; set; } = [];
 }

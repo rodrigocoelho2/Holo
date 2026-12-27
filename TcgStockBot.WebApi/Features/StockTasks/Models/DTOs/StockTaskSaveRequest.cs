@@ -44,6 +44,9 @@ public sealed class StockTaskSaveRequest
     /// <summary>Gets or sets the product kinds wanted; empty means every kind.</summary>
     public List<string> Kinds { get; set; } = [];
 
+    /// <summary>Gets or sets the sets wanted (see SetList); empty = any set.</summary>
+    public List<string> SetIds { get; set; } = [];
+
     /// <summary>Gets or sets the print run wanted (English or Japanese).</summary>
     public TaskLanguage Language { get; set; } = TaskLanguage.English;
 
@@ -67,6 +70,7 @@ public sealed class StockTaskSaveRequest
         PriceRule = PriceRule,
         MsrpTolerancePercent = MsrpTolerancePercent,
         Kinds = Clean(Kinds).Select(static kind => kind.ToLowerInvariant()).ToList(),
+        SetIds = Clean(SetIds),
         Language = Language,
         Game = Game,
     };

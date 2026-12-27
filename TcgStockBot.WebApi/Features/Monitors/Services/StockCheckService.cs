@@ -1,11 +1,12 @@
 using System.Diagnostics;
+using Microsoft.Extensions.Options;
 using TcgStockBot.Library.Enums;
 using TcgStockBot.Library.Text;
+using TcgStockBot.WebApi.Extensions.Data;
 using TcgStockBot.WebApi.Extensions.Globalization;
 using TcgStockBot.WebApi.Features.Alerts.Models;
 using TcgStockBot.WebApi.Features.Alerts.Services;
 using TcgStockBot.WebApi.Features.Monitors.Models.DTOs;
-using TcgStockBot.WebApi.Features.Msrps.Services;
 using TcgStockBot.WebApi.Features.Notifications.Services;
 using TcgStockBot.WebApi.Features.PriceHistories.Models.Entities;
 using TcgStockBot.WebApi.Features.PriceHistories.Services;
@@ -44,13 +45,15 @@ internal interface IStockCheckService
 /// <param name="alertService">New-alert selection and history.</param>
 /// <param name="notificationService">Alert delivery.</param>
 /// <param name="priceHistoryService">Price history of the relevant products.</param>
-/// <param name="msrpService">MSRP reference prices (shown in the alerts).</param>
+/// <param name="matcherFactory">Builds the matcher of the cycle.</param>
 /// <param name="storeHealthService">Failed-cycle counting and automatic turn-off of stores.</param>
 /// <param name="activity">Dashboard activity record.</param>
 /// <param name="globalizationHelper">Translations.</param>
 /// <param name="timeProvider">Clock.</param>
 /// <param name="logger">Logger.</param>
-/// <param name="setService">The known sets (the game check of generic products).</param>
+/// <param name="setService">Learns new sets from the titles of the cycle.</param>
+/// <param name="options">Module options.</param>
+/// <param name="dataContext">Data files (the matcher comparison).</param>
 internal sealed class StockCheckService(
     IStockTaskRepository stockTaskRepository,
     IStoreRepository storeRepository,
@@ -59,14 +62,19 @@ internal sealed class StockCheckService(
     IAlertService alertService,
     INotificationService notificationService,
     IPriceHistoryService priceHistoryService,
-    IMsrpService msrpService,
+    IProductMatcherFactory matcherFactory,
     IStoreHealthService storeHealthService,
     BotActivity activity,
     IGlobalizationHelper globalizationHelper,
     TimeProvider timeProvider,
     ILogger<StockCheckService> logger,
-    ISetService? setService = null) : IStockCheckService
+    ISetService setService,
+    IOptions<TcgStockBotOptions> options,
+    BotDataContext dataContext) : IStockCheckService
 {
+    /// <summary>For this long after the owner says a listing in stock is right, it doesn't alert: they just saw it.</summary>
+    private static readonly TimeSpan JustSeen = TimeSpan.FromHours(2);
+
     private int _cycleNumber;
 
     /// <inheritdoc />
@@ -81,8 +89,10 @@ internal sealed class StockCheckService(
         var completedSearches = new HashSet<string>();
         var failedSearches = 0;
         var lowestPrices = await priceHistoryService.LowestPricesAsync();
-        var msrp = await msrpService.LookupAsync();
-        var sets = setService is null ? null : await setService.LookupAsync();
+        var matcher = await matcherFactory.CreateAsync();
+        var quiet = new HashSet<string>();
+        var titles = new HashSet<(string Store, string Title)>();
+        var comparison = options.Value.CompareMatchers ? new MatcherComparison() : null;
         var observations = new List<PriceObservation>();
         var storeOutcomes = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var lastErrors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -104,8 +114,9 @@ internal sealed class StockCheckService(
                 }
 
                 var task = storeTasks[index];
-                var report = await SearchAsync(store, task, lowestPrices, msrp, sets, cancellationToken);
+                var report = await SearchAsync(store, task, lowestPrices, matcher, cancellationToken);
                 activity.SearchCompleted(report);
+                comparison?.Add(report);
 
                 if (!report.Succeeded)
                 {
@@ -122,18 +133,27 @@ internal sealed class StockCheckService(
                 storeOutcomes[store.Name] = true;
 
                 completedSearches.Add(StockAlert.SearchKey(store.Name, task.Id));
+                titles.UnionWith(report.Listings.Select(listing => (store.Name, listing.Title)));
                 foreach (var listing in report.Listings.Where(static listing => listing.Outcome.IsRelevant() && listing.Price is > 0))
                 {
                     observations.Add(new PriceObservation(store.Name, listing.Title, listing.Url, listing.ProductId, listing.Currency, listing.Price!.Value, listing.InStock, task.Id, listing.ImageUrl));
                 }
 
-                matches.AddRange(report.Listings
-                    .Where(static listing => listing.Outcome.IsMatch())
-                    .Select(listing => new StockAlert(task.Id, task.Name,
+                // While the matchers are compared, what only the new one accepts is remembered without an alert, so taking over
+                // later doesn't alert everything at once.
+                foreach (var listing in report.Listings.Where(static listing => listing.Outcome.IsMatch() || listing.OtherOutcome?.IsMatch() == true))
+                {
+                    var alert = new StockAlert(task.Id, task.Name,
                         new StoreListing(store.Name, listing.Title, new Uri(listing.Url), listing.Price, listing.InStock, listing.ProductId, listing.Currency, listing.Seller, listing.PreOrder, listing.ImageUrl),
                         LanguageToConfirm: listing.Outcome == MatchOutcome.MatchLanguageToConfirm,
                         Msrp: listing.Msrp,
-                        Shipping: store.ShippingFor(listing.Price))));
+                        Shipping: store.ShippingFor(listing.Price));
+                    matches.Add(alert);
+                    if (!listing.Outcome.IsMatch() || timeProvider.GetUtcNow() - listing.ApprovedInStockAt < JustSeen)
+                    {
+                        quiet.Add(alert.Key);
+                    }
+                }
             }
         }
 
@@ -150,7 +170,7 @@ internal sealed class StockCheckService(
 
         await RecordStoreHealthAsync(storeOutcomes, lastErrors, settings.AutoDisableAfterFailures, cancellationToken);
 
-        var newAlerts = await alertService.SelectNewAlertsAsync(matches, completedSearches);
+        var newAlerts = await alertService.SelectNewAlertsAsync(matches, completedSearches, quiet);
         if (newAlerts.Count > 0)
         {
             await alertService.RecordAsync(newAlerts);
@@ -167,12 +187,40 @@ internal sealed class StockCheckService(
             }
         }
 
+        await LearnAsync(titles);
+        if (comparison is not null)
+        {
+            await comparison.SaveAsync(dataContext, timeProvider.GetUtcNow());
+        }
+
+        var alerting = matches.Count(match => !quiet.Contains(match.Key));
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Cycle done: {Searches} searches ok, {Failed} failed, {Matches} matching listings, {New} new alert(s)",
-                completedSearches.Count, failedSearches, matches.Count, newAlerts.Count);
+                completedSearches.Count, failedSearches, alerting, newAlerts.Count);
 
-        activity.CycleFinished(completedSearches.Count + failedSearches, failedSearches, matches.Count, newAlerts.Count);
+        activity.CycleFinished(completedSearches.Count + failedSearches, failedSearches, alerting, newAlerts.Count);
         return newAlerts;
+    }
+
+    /// <summary>
+    /// Learns new sets from what the stores showed in this cycle and before (never blocks the cycle).
+    /// </summary>
+    private async Task LearnAsync(HashSet<(string Store, string Title)> titles)
+    {
+        try
+        {
+            var history = await priceHistoryService.SnapshotAsync();
+            titles.UnionWith(history.Values.Select(static entry => (entry.StoreName, entry.Title)));
+            foreach (var name in await setService.LearnAsync(titles))
+            {
+                activity.Log("info", $"New set learned from the stores: {name}");
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (logger.IsEnabled(LogLevel.Warning))
+                logger.LogWarning("Learned sets not saved: {Error}", exception.Message);
+        }
     }
 
     /// <summary>
@@ -215,7 +263,7 @@ internal sealed class StockCheckService(
     private static bool RunsOn(StockTask task, Store store) =>
         task.Enabled && (task.StoreNames.Count == 0 || task.StoreNames.Contains(store.Name, StringComparer.OrdinalIgnoreCase));
 
-    private async Task<SearchReportDTO> SearchAsync(Store store, StockTask task, IReadOnlyDictionary<string, decimal> lowestPrices, MsrpLookup msrp, SetLookup? sets, CancellationToken cancellationToken)
+    private async Task<SearchReportDTO> SearchAsync(Store store, StockTask task, IReadOnlyDictionary<string, decimal> lowestPrices, ProductMatcher matcher, CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
         var report = new SearchReportDTO { StoreName = store.Name, StockTaskId = task.Id };
@@ -227,7 +275,10 @@ internal sealed class StockCheckService(
             report.Succeeded = true;
             report.Listings = listings.Select(listing =>
             {
-                var price = StockTaskMatcher.PriceFor(task, listing.Title, msrp);
+                var verdict = matcher.Evaluate(task, listing, store.UnmarkedLanguage);
+                var keywordOutcome = options.Value.CompareMatchers
+                    ? StockTaskMatcher.Evaluate(task, listing, store.UnmarkedLanguage, matcher.Msrp, matcher.Sets)
+                    : (MatchOutcome?)null;
                 return new ListingReportDTO
                 {
                     PriceHistoryKey = PriceObservation.KeyFor(store.Name, listing.Url.AbsoluteUri),
@@ -235,17 +286,21 @@ internal sealed class StockCheckService(
                     Url = listing.Url.AbsoluteUri,
                     Price = listing.Price,
                     InStock = listing.InStock,
-                    Language = LanguageClassifier.Classify(listing.Title),
-                    Outcome = StockTaskMatcher.Evaluate(task, listing, store.UnmarkedLanguage, msrp, sets),
+                    Language = verdict.Identity.Language,
+                    Outcome = keywordOutcome ?? verdict.Outcome,
+                    OtherOutcome = keywordOutcome is null ? null : verdict.Outcome,
+                    Reasons = verdict.Reasons,
+                    SetId = verdict.Identity.Set?.SetId,
+                    ApprovedInStockAt = verdict.Lesson is { Answer: LessonAnswer.Right, InStock: true } lesson ? lesson.At : null,
                     ProductId = listing.ProductId,
                     Currency = listing.Currency,
                     Seller = listing.Seller,
                     ImageUrl = listing.ImageUrl,
                     PreOrder = listing.PreOrder || PreOrderDetector.IsPreOrder(listing.Title),
-                    Kind = price.Kind.Code,
-                    KindLabel = price.Kind.Label,
-                    Msrp = price.Msrp?.Price,
-                    PriceLimit = price.Limit,
+                    Kind = verdict.Identity.Kind.Code,
+                    KindLabel = verdict.Identity.Kind.Label,
+                    Msrp = verdict.Price.Msrp?.Price,
+                    PriceLimit = verdict.Price.Limit,
                 };
             }).ToList();
 

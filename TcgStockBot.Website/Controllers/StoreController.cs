@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TcgStockBot.Sdk;
 using TcgStockBot.Sdk.Models;
@@ -25,6 +26,7 @@ public partial class StoreController(TcgStockBotClient apiClient) : WebsiteBaseC
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> SaveAsync([FromBody] StoreSaveRequest item)
     {
         var model = new StoreModel(ApiClient);
@@ -36,6 +38,7 @@ public partial class StoreController(TcgStockBotClient apiClient) : WebsiteBaseC
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteAsync([FromQuery] string identifier)
     {
         var model = new StoreModel(ApiClient);
@@ -47,6 +50,7 @@ public partial class StoreController(TcgStockBotClient apiClient) : WebsiteBaseC
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> EnableAsync([FromBody] StoreEnableRequest item)
     {
         var model = new StoreModel(ApiClient);
@@ -58,6 +62,7 @@ public partial class StoreController(TcgStockBotClient apiClient) : WebsiteBaseC
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ProbeAsync([FromBody] StoreProbeRequest item)
     {
         var model = new StoreModel(ApiClient);
@@ -69,6 +74,7 @@ public partial class StoreController(TcgStockBotClient apiClient) : WebsiteBaseC
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DetectAsync([FromBody] StoreDetectRequest item)
     {
         var model = new StoreModel(ApiClient);
@@ -80,6 +86,7 @@ public partial class StoreController(TcgStockBotClient apiClient) : WebsiteBaseC
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> TestAsync([FromBody] StoreTestRequest item)
     {
         var model = new StoreModel(ApiClient);

@@ -40,6 +40,9 @@ public sealed class StockTask
     /// <summary>Gets or sets the product kinds wanted (ProductKindClassifier codes: etb, booster-bundle…); empty means every kind.</summary>
     public List<string> Kinds { get; set; } = [];
 
+    /// <summary>Gets or sets the sets wanted (see SetList); empty = any set.</summary>
+    public List<string> SetIds { get; set; } = [];
+
     /// <summary>Gets or sets the print run wanted. Missing in older files, which then default to English.</summary>
     public TaskLanguage Language { get; set; } = TaskLanguage.English;
 

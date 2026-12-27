@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TcgStockBot.Sdk;
 using TcgStockBot.Sdk.Models;
@@ -25,6 +26,7 @@ public partial class NotificationController(TcgStockBotClient apiClient) : Websi
     /// <returns>JSON <c>AjaxDataResult</c>.</returns>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> TestAsync([FromBody] NotificationTestRequest item)
     {
         var model = new NotificationModel(ApiClient);

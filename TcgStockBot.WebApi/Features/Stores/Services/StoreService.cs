@@ -3,8 +3,6 @@ using TcgStockBot.Library.Services;
 using TcgStockBot.Library.Text;
 using TcgStockBot.Library.Validation;
 using TcgStockBot.WebApi.Extensions.Globalization;
-using TcgStockBot.WebApi.Features.Msrps.Services;
-using TcgStockBot.WebApi.Features.Sets.Services;
 using TcgStockBot.WebApi.Features.StockTasks.Repositories;
 using TcgStockBot.WebApi.Features.StockTasks.Services;
 using TcgStockBot.WebApi.Features.Stores.Models.DTOs;
@@ -20,13 +18,13 @@ namespace TcgStockBot.WebApi.Features.Stores.Services;
 /// <param name="stockTaskRepository">Task data access (store references).</param>
 /// <param name="storeAdapterResolver">Picks the platform adapter.</param>
 /// <param name="globalizationHelper">Translations.</param>
+/// <param name="matcherFactory">Builds the matcher (what each task recognises).</param>
 internal sealed class StoreService(
     IStoreRepository storeRepository,
     IStockTaskRepository stockTaskRepository,
     IStoreAdapterResolver storeAdapterResolver,
     IGlobalizationHelper globalizationHelper,
-    IMsrpService? msrpService = null,
-    ISetService? setService = null) : IStoreService
+    IProductMatcherFactory? matcherFactory = null) : IStoreService
 {
     private const string FieldName = "Name";
     private const string FieldBaseUrl = "BaseUrl";
@@ -135,29 +133,32 @@ internal sealed class StoreService(
 
         var store = item.Store.StoreNew();
         var tasks = await _stockTaskRepository.ListAsync();
-        var msrp = msrpService is null ? MsrpLookup.Empty : await msrpService.LookupAsync();
-        var sets = setService is null ? null : await setService.LookupAsync();
+        var matcher = matcherFactory is null ? ProductMatcher.Basic : await matcherFactory.CreateAsync();
 
         try
         {
             var listings = await _storeAdapterResolver.Resolve(store).SearchAsync(store, item.Query.Trim(), CancellationToken.None);
 
-            return ServiceApiResponse<List<StoreProbeResult>>.Success(listings.Select(listing => new StoreProbeResult
+            return ServiceApiResponse<List<StoreProbeResult>>.Success(listings.Select(listing =>
             {
-                Title = listing.Title,
-                Url = listing.Url.AbsoluteUri,
-                Price = listing.Price,
-                InStock = listing.InStock,
-                Language = LanguageClassifier.Classify(listing.Title),
-                OutcomeByTask = tasks.ToDictionary(task => task.Id, task => StockTaskMatcher.Evaluate(task, listing, store.UnmarkedLanguage, msrp, sets)),
-                ProductId = listing.ProductId,
-                Currency = listing.Currency,
-                Seller = listing.Seller,
-                ImageUrl = listing.ImageUrl,
-                PreOrder = listing.PreOrder || PreOrderDetector.IsPreOrder(listing.Title),
-                Kind = ProductKindClassifier.Classify(listing.Title).Code,
-                KindLabel = ProductKindClassifier.Classify(listing.Title).Label,
-                Msrp = msrp.Find(listing.Title, "Pokémon")?.Price,
+                var identity = matcher.Sets.Identifier.Identify(listing.Title, listing.Url.AbsoluteUri, listing.Price);
+                return new StoreProbeResult
+                {
+                    Title = listing.Title,
+                    Url = listing.Url.AbsoluteUri,
+                    Price = listing.Price,
+                    InStock = listing.InStock,
+                    Language = identity.Language,
+                    OutcomeByTask = tasks.ToDictionary(task => task.Id, task => matcher.Evaluate(task, listing, store.UnmarkedLanguage).Outcome),
+                    ProductId = listing.ProductId,
+                    Currency = listing.Currency,
+                    Seller = listing.Seller,
+                    ImageUrl = listing.ImageUrl,
+                    PreOrder = listing.PreOrder || PreOrderDetector.IsPreOrder(listing.Title),
+                    Kind = identity.Kind.Code,
+                    KindLabel = identity.Kind.Label,
+                    Msrp = matcher.Msrp.Find(identity.Kind, listing.Title, "Pokémon")?.Price,
+                };
             }).ToList());
         }
         catch (Exception exception)

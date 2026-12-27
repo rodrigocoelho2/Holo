@@ -1,4 +1,5 @@
 using TcgStockBot.Library.Enums;
+using TcgStockBot.Library.Identity;
 
 namespace TcgStockBot.WebApi.Features.Monitors.Models.DTOs;
 
@@ -60,6 +61,18 @@ public sealed class ListingReportDTO
 
     /// <summary>Gets or sets the verdict for the task.</summary>
     public MatchOutcome Outcome { get; set; }
+
+    /// <summary>Gets or sets why: every proof of a shown listing, the problem of a hidden one, every doubt of one to decide.</summary>
+    public IReadOnlyList<MatchReason> Reasons { get; set; } = [];
+
+    /// <summary>Gets or sets the set the title names, when known.</summary>
+    public string? SetId { get; set; }
+
+    /// <summary>Gets or sets when the owner said a listing that was in stock is right; no alert for what they just saw.</summary>
+    internal DateTimeOffset? ApprovedInStockAt { get; set; }
+
+    /// <summary>Gets or sets the outcome of the matcher that is not in charge, while the two are compared.</summary>
+    internal MatchOutcome? OtherOutcome { get; set; }
 
     /// <summary>Gets or sets the store's product identifier (ASIN, SKU, EAN…), when known.</summary>
     public string? ProductId { get; set; }

@@ -128,6 +128,45 @@ public sealed class TcgStockBotClient(HttpClient httpClient)
     /// <returns>A task that completes on success.</returns>
     public Task CompareAssignAsync(CompareAssignRequest item) => PostAsync("compare/assign", item);
 
+    // ----- Set -----
+
+    /// <summary>Lists every set, the learned ones included.</summary>
+    /// <returns>The sets.</returns>
+    public Task<List<SetDTO>> SetListAsync() => GetAsync<List<SetDTO>>("set/list");
+
+    /// <summary>Says that a learned set is not one, or takes that back.</summary>
+    /// <param name="item">The set and the answer.</param>
+    /// <returns>A task that completes on success.</returns>
+    public Task SetRejectAsync(SetRejectRequest item) => PostAsync("set/reject", item);
+
+    // ----- Lesson -----
+
+    /// <summary>Lists what was taught.</summary>
+    /// <returns>The lessons, newest first.</returns>
+    public Task<List<LessonDTO>> LessonListAsync() => GetAsync<List<LessonDTO>>("lesson/list");
+
+    /// <summary>Teaches a lesson.</summary>
+    /// <param name="item">The listing and the answer.</param>
+    /// <returns>The lesson.</returns>
+    public Task<LessonDTO> LessonSaveAsync(LessonSaveRequest item) => PostAsync<LessonDTO>("lesson/save", item);
+
+    /// <summary>Undoes a lesson, or brings it back.</summary>
+    /// <param name="item">The lesson.</param>
+    /// <returns>A task that completes on success.</returns>
+    public Task LessonUndoAsync(LessonUndoRequest item) => PostAsync("lesson/undo", item);
+
+    // ----- Finder -----
+
+    /// <summary>Searches one store by game, set, format and language.</summary>
+    /// <param name="item">The store and what to look for.</param>
+    /// <returns>Everything the store returned, each with its verdict.</returns>
+    public Task<List<ListingReportDTO>> FinderSearchAsync(FinderSearchRequest item) => PostAsync<List<ListingReportDTO>>("finder/search", item);
+
+    /// <summary>Reads a free text as a guided search.</summary>
+    /// <param name="item">The text.</param>
+    /// <returns>Its game, set, format and language.</returns>
+    public Task<FinderReadDTO> FinderReadAsync(FinderReadRequest item) => PostAsync<FinderReadDTO>("finder/read", item);
+
     // ----- User -----
 
     /// <summary>How many accounts exist.</summary>

@@ -1,4 +1,5 @@
 using TcgStockBot.Library.Enums;
+using TcgStockBot.Library.Identity;
 
 namespace TcgStockBot.Sdk.Models;
 
@@ -59,6 +60,8 @@ public sealed class ListingReportDTO
     public string KindLabel { get; set; } = string.Empty;
     public decimal? Msrp { get; set; }
     public decimal? PriceLimit { get; set; }
+    public IReadOnlyList<MatchReason> Reasons { get; set; } = [];
+    public string? SetId { get; set; }
 }
 
 /// <summary>One line of the activity feed.</summary>

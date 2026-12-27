@@ -71,6 +71,12 @@ internal sealed class BotDataContext
     /// <summary>Gets the path of the VAPID key pair of the push notifications.</summary>
     public string PushKeysPath => Path.Combine(DataDirectory, "push-keys.json");
 
+    /// <summary>Gets the file with the sets and names learned from the stores.</summary>
+    public string LearnedSetsPath => Path.Combine(DataDirectory, "learned-sets.json");
+
+    /// <summary>Gets the file with what the owner taught ("Not this", "This is right").</summary>
+    public string LessonsPath => Path.Combine(DataDirectory, "lessons.json");
+
     /// <summary>Gets the optional MSRP reference prices file (when present it replaces the embedded defaults).</summary>
     public string MsrpPath => Path.Combine(DataDirectory, "msrp.json");
 
