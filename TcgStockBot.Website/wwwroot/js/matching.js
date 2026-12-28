@@ -38,6 +38,8 @@ function reasonText({ code, detail, proof }) {
     case "Draft": return "Unfinished store page (“copy of”)";
     case "Damaged": return "The box is damaged";
     case "PriceTooLow": return `Too cheap to be a ${detail}`;
+    case "TitleCut": return "The store cuts the title short, so the set or the format isn't sure";
+    case "SetUnknown": return `${detail} of a set Holo doesn't know`;
     case "PriceFarBelow": return `Far below the usual ${money(Number(detail))}`;
     default: return code;
   }

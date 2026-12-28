@@ -67,4 +67,10 @@ public enum MatchReasonCode
 
     /// <summary>To decide: the price is far below what the product usually costs (the detail, in euros).</summary>
     PriceFarBelow,
+
+    /// <summary>To decide: the store cuts the title short and its page didn't settle the set and the format.</summary>
+    TitleCut,
+
+    /// <summary>To decide: a format that always belongs to a set, and a set that isn't known (the detail is the format).</summary>
+    SetUnknown,
 }

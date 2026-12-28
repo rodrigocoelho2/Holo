@@ -28,6 +28,7 @@ public sealed class StockCycleTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"tcg-cycle-{Guid.NewGuid():N}");
     private readonly FakeStores _stores = new();
     private readonly FakeChannel _channel = new();
+    private readonly FakePages _pages = new();
     private readonly ServiceProvider _provider;
 
     public StockCycleTests()
@@ -40,6 +41,8 @@ public sealed class StockCycleTests : IDisposable
         builder.Services.AddSingleton<IStoreAdapterResolver>(_stores);
         builder.Services.RemoveAll<INotifier>();
         builder.Services.AddSingleton<INotifier>(_channel);
+        builder.Services.RemoveAll<IHttpClientFactory>();
+        builder.Services.AddSingleton<IHttpClientFactory>(_pages);
         _provider = builder.Services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = false });
     }
 
@@ -132,6 +135,47 @@ public sealed class StockCycleTests : IDisposable
     }
 
     [Fact]
+    public async Task CutTitle_IsCompletedFromItsPage_OnceAndBeforeAnyAlert()
+    {
+        await SetUpAsync(1, Wish("box", 125m, "booster-display", "half-display"));
+        _stores.Answer = static (store, _) => Results(new StoreListing(store, "Pokemon ME Phantasmal...", new Uri("https://s1.example/20074-18-boosters-196214126213.html"), 120m, true));
+
+        var service = Get<IStockCheckService>();
+        var alert = Assert.Single(await service.RunCycleAsync(CancellationToken.None));
+        await service.RunCycleAsync(CancellationToken.None);
+
+        Assert.Equal("set:pkm-me02|half-display|", alert.ProductKey);
+        Assert.Equal(1, _pages.Requests);
+    }
+
+    [Fact]
+    public async Task CutTitle_WhosePageDoesNotAnswer_NeverAlerts()
+    {
+        await SetUpAsync(1, Wish("box", 125m, "booster-display", "half-display"));
+        _pages.Html = null;
+        _stores.Answer = static (store, _) => Results(new StoreListing(store, "Pokemon ME Phantasmal...", new Uri("https://s1.example/20074-18-boosters-196214126213.html"), 120m, true));
+
+        Assert.Empty(await Get<IStockCheckService>().RunCycleAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ChangedRules_AreNoNews()
+    {
+        await SetUpAsync(1, Wish("etb", 100m, "etb"));
+        var titles = new List<string> { "Pitch Black Elite Trainer Box" };
+        _stores.Answer = (store, _) => Results([.. titles.Select((title, index) => new StoreListing(store, title, new Uri($"https://s1.example/{index}"), 70m, true))]);
+        var service = Get<IStockCheckService>();
+        Assert.Single(await service.RunCycleAsync(CancellationToken.None));
+
+        File.Delete(Path.Combine(_directory, "alert-rules.json"));   // as if the last check had been made by an earlier version
+        titles.Add("Chaos Rising Elite Trainer Box");
+        Assert.Empty(await service.RunCycleAsync(CancellationToken.None));
+
+        titles.Add("Perfect Order Elite Trainer Box");
+        Assert.Equal("set:pkm-me03|etb|", Assert.Single(await service.RunCycleAsync(CancellationToken.None)).ProductKey);
+    }
+
+    [Fact]
     public async Task StoreThatRefuses_IsAskedTwice_AndThenLeftAlone()
     {
         await SetUpAsync(1, Wish("etb", 100m, "etb"), Wish("box", 300m, "booster-display"), Wish("bundle", 50m, "booster-bundle"), Wish("tin", 50m, "tin"));
@@ -159,6 +203,24 @@ public sealed class StockCycleTests : IDisposable
     }
 
     private static Task<IReadOnlyList<StoreListing>> Results(params StoreListing[] listings) => System.Threading.Tasks.Task.FromResult<IReadOnlyList<StoreListing>>(listings);
+
+    /// <summary>Product pages: always the same one, or a refusal.</summary>
+    private sealed class FakePages : HttpMessageHandler, IHttpClientFactory
+    {
+        public string? Html { get; set; } = "<title>18 boosters</title><h1>Pokemon ME Phantasmal Flames (18) Booster Box</h1>";
+
+        public int Requests { get; private set; }
+
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests++;
+            return System.Threading.Tasks.Task.FromResult(Html is null
+                ? new HttpResponseMessage(HttpStatusCode.Forbidden)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Html) });
+        }
+    }
 
     private sealed class FakeStores : IStoreAdapterResolver, IStoreAdapter
     {

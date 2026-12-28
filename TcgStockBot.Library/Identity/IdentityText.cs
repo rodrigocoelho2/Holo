@@ -41,6 +41,9 @@ internal sealed partial class IdentityText
     /// <summary>Gets a value indicating whether the store cut the title short ("…").</summary>
     public bool IsCut { get; }
 
+    /// <summary>Gets a value indicating whether a phrase was only found by completing an address that ends in the middle of it.</summary>
+    public bool IsGuess { get; private set; }
+
     /// <summary>Gets the most complete name there is: the address words of a cut title, else the title.</summary>
     public string FullName => Slug.Length > Title.Length ? Slug.Trim() : Raw;
 
@@ -67,8 +70,14 @@ internal sealed partial class IdentityText
     public string? Find(IEnumerable<string> phrases) => phrases.FirstOrDefault(phrase =>
     {
         var padded = $" {phrase} ";
-        return Title.Contains(padded, StringComparison.Ordinal)
-            || (Slug.Length > 0 && (Slug.Contains(padded, StringComparison.Ordinal) || SlugEndsInside(phrase)));
+        if (Title.Contains(padded, StringComparison.Ordinal) || Slug.Contains(padded, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var completed = Slug.Length > 0 && SlugEndsInside(phrase);
+        IsGuess |= completed;
+        return completed;
     });
 
     /// <summary>Whether the title has the word (the address counts for a cut title).</summary>
@@ -77,7 +86,10 @@ internal sealed partial class IdentityText
     public bool HasWord(string word) =>
         Title.Contains($" {word} ", StringComparison.Ordinal) || Slug.Contains($" {word} ", StringComparison.Ordinal);
 
-    /// <summary>The store cut its own address in the middle of the phrase.</summary>
+    /// <summary>
+    /// The store cut its own address in the middle of the phrase. One whole word is not enough when the phrase has more:
+    /// "…-18-boosters" is not the start of "boosters box".
+    /// </summary>
     private bool SlugEndsInside(string phrase)
     {
         if (phrase.Length <= 6)
@@ -94,7 +106,7 @@ internal sealed partial class IdentityText
                 continue;
             }
 
-            if (length >= 7 || (length <= firstWord && OftenCut.Contains(phrase)))
+            if (length <= firstWord ? OftenCut.Contains(phrase) || (length >= 7 && firstWord == phrase.Length) : length >= 7)
             {
                 return true;
             }
@@ -113,7 +125,7 @@ internal sealed partial class IdentityText
 
         var last = Uri.UnescapeDataString(address.AbsolutePath).TrimEnd('/').Split('/')[^1];
         var words = Normalize(last.Replace(".html", string.Empty, StringComparison.OrdinalIgnoreCase)).Split(' ')
-            .SkipWhile(static word => word.All(char.IsDigit))
+            .SkipWhile(static (word, index) => index == 0 && word.Length > 2 && word.All(char.IsDigit))   // the store's id, not the 18 of "18 boosters"
             .Where(static word => !(word.Length is >= 8 and <= 14 && word.All(char.IsDigit)));
         return string.Join(' ', words);
     }

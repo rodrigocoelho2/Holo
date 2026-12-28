@@ -58,4 +58,12 @@ internal sealed class AlertRepository(BotDataContext dataContext) : RepositoryBa
     /// <inheritdoc />
     public Task SaveStateAsync(Dictionary<string, AlertMemory> state) =>
         JsonFile.WriteAsync(DataContext.AlertStatePath, state, CancellationToken.None);
+
+    /// <inheritdoc />
+    public async Task<Dictionary<string, int>> GetRulesAsync() =>
+        await JsonFile.ReadAsync<Dictionary<string, int>>(DataContext.AlertRulesPath, CancellationToken.None) ?? [];
+
+    /// <inheritdoc />
+    public Task SaveRulesAsync(Dictionary<string, int> rules) =>
+        JsonFile.WriteAsync(DataContext.AlertRulesPath, rules, CancellationToken.None);
 }

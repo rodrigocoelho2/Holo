@@ -63,6 +63,13 @@ internal sealed class ProductMatcher(
     /// <summary>Blisters whose title doesn't say how many boosters they have fit any task that wants blisters.</summary>
     private static readonly string[] BlisterKinds = ["checklane-blister", "blister-2", "blister-3"];
 
+    /// <summary>Formats that always belong to a set: without it, nobody can say what the product is worth.</summary>
+    private static readonly HashSet<string> SetKinds =
+    [
+        "etb", "pokemon-center-etb", "booster-display", "half-display", "draft-booster-display", "collector-booster-display", "collector-booster",
+        "booster-bundle", "bundle", "gift-bundle", "booster-pack", "sleeved-booster",
+    ];
+
     /// <summary>
     /// Excluded words the identity already covers, and better: "binder" would hide a Binder Collection, "es" a title marked
     /// "[ES/EN]".
@@ -234,6 +241,15 @@ internal sealed class ProductMatcher(
         if (task.Language == TaskLanguage.English && localSetNames == LocalSetNamePolicy.Ask && HasOnlyLocalName(identity))
         {
             doubts.Add(new MatchReason(MatchReasonCode.LocalSetName, identity.LocalSetName!));
+        }
+
+        if (identity.NeedsPage)
+        {
+            doubts.Add(new MatchReason(MatchReasonCode.TitleCut));
+        }
+        else if (identity.Set is null && SetKinds.Contains(identity.Kind.Code) && sets.HasSeveralSets(task.Game) && sets.ForTask(task) is null)
+        {
+            doubts.Add(new MatchReason(MatchReasonCode.SetUnknown, identity.Kind.Label));
         }
 
         if (identity.IsLot)

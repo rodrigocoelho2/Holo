@@ -30,6 +30,12 @@ public sealed class TcgSet
     public List<string> LocalNames { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the products whose name alone tells the set ("wakanda forever"). Unlike an alias, the words stay part of
+    /// the product: they tell one deck of the set from another.
+    /// </summary>
+    public List<string> Products { get; set; } = [];
+
+    /// <summary>
     /// Gets or sets a value indicating whether the name is also the name of the series ("Mega Evolution",
     /// "Scarlet &amp; Violet"): it only counts when no other set of the game is named in the title.
     /// </summary>

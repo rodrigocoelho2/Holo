@@ -48,7 +48,8 @@ internal static class ProductVocabulary
     public static readonly HashSet<string> WeakSetNames =
     [
         "151", "30th", "origins", "legacy", "radiance", "vendetta", "unleashed", "foundations", "avatar", "hobbit", "lorwyn", "tarkir", "set one",
-        "sos", "rad", "ven", "hob", "dft", "tla", "unl",
+        "sos", "rad", "ven", "hob", "dft", "tla", "unl", "fallout", "doctor who", "dr who", "assassins creed", "lord of the rings", "middle earth",
+        "phyrexia", "kamigawa", "ixalan", "fantastic four", "masters",
     ];
 
     /// <summary>Words that mark each language.</summary>

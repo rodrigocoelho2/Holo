@@ -83,6 +83,12 @@ internal sealed class BotDataContext
     /// <summary>Gets the file with what the owner taught ("Not this", "This is right").</summary>
     public string LessonsPath => Path.Combine(DataDirectory, "lessons.json");
 
+    /// <summary>Gets the file with the full titles read on product pages.</summary>
+    public string PageTitlesPath => Path.Combine(DataDirectory, "page-titles.json");
+
+    /// <summary>Gets the file that says which stores were already checked with the current matching rules.</summary>
+    public string AlertRulesPath => Path.Combine(DataDirectory, "alert-rules.json");
+
     /// <summary>Gets the optional MSRP reference prices file (when present it replaces the embedded defaults).</summary>
     public string MsrpPath => Path.Combine(DataDirectory, "msrp.json");
 

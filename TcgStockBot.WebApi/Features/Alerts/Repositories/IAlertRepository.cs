@@ -39,4 +39,17 @@ internal interface IAlertRepository
     /// <param name="state">The new memory.</param>
     /// <returns>A task that completes when saved.</returns>
     Task SaveStateAsync(Dictionary<string, AlertMemory> state);
+
+    /// <summary>
+    /// Loads the version of the matching rules each store was last checked with.
+    /// </summary>
+    /// <returns>Store name → version.</returns>
+    Task<Dictionary<string, int>> GetRulesAsync();
+
+    /// <summary>
+    /// Replaces the version of the matching rules each store was last checked with.
+    /// </summary>
+    /// <param name="rules">Store name → version.</param>
+    /// <returns>A task that completes when saved.</returns>
+    Task SaveRulesAsync(Dictionary<string, int> rules);
 }

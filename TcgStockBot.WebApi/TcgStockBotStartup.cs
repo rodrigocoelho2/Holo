@@ -145,6 +145,8 @@ internal static class TcgStockBotStartup
         services.AddSingleton<IStoreAdapter, GenericAwinStoreAdapter>();
         services.AddSingleton<IStoreAdapter, ManualStoreAdapter>();
         services.AddSingleton<IStoreAdapterResolver, StoreAdapterResolver>();
+        services.AddSingleton<IPageTitleRepository, PageTitleRepository>();
+        services.AddSingleton<IPageTitleService, PageTitleService>();
 
         // StockTasks
         services.AddSingleton<IStockTaskRepository, StockTaskRepository>();

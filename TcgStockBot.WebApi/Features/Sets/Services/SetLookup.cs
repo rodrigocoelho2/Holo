@@ -65,6 +65,13 @@ internal sealed class SetLookup
     public bool HasSets(TcgGame game) => _phrases.Contains(game);
 
     /// <summary>
+    /// Whether a game has more than one known set, so that a title without a set leaves a doubt.
+    /// </summary>
+    /// <param name="game">The game.</param>
+    /// <returns>True when it has at least two.</returns>
+    public bool HasSeveralSets(TcgGame game) => _phrases[game].Select(static item => item.Set.Id).Distinct().Take(2).Count() == 2;
+
+    /// <summary>
     /// The set a title names.
     /// </summary>
     /// <param name="game">The game of the product.</param>
@@ -113,7 +120,7 @@ internal sealed class SetLookup
     private static IEnumerable<SetPhrase> IdentityPhrases(TcgSet set)
     {
         var code = ProductIdentifier.Normalize(set.Code ?? string.Empty);
-        var own = set.Aliases.Prepend(set.Name).Select(ProductIdentifier.Normalize).Concat([code, code.Replace(" ", string.Empty, StringComparison.Ordinal)])
+        var own = set.Aliases.Prepend(set.Name).Concat(set.Products).Select(ProductIdentifier.Normalize).Concat([code, code.Replace(" ", string.Empty, StringComparison.Ordinal)])
             .Where(static phrase => phrase.Length > 0).Distinct().ToList();
         return own.Select(phrase => new SetPhrase(phrase, set.Id, set.Name, set.Game, set.Series))
             .Concat(set.LocalNames.Select(ProductIdentifier.Normalize).Except(own)

@@ -284,10 +284,14 @@ function stockMeter(inStock, stores) {
 /** Formats whose MSRP is the same for every set. A collection or a tin has a price of its own, so it is not compared. */
 const STEADY_MSRP = new Set(["etb", "display", "bundle", "booster", "blister"]);
 
+/** Whether the set and the format of an offer are sure. Only then does its price get the foil. */
+const isSettled = (group, listing) => Boolean(group.setId)
+  || !(STEADY_MSRP.has(formatOf(group.kind)) || listing.title.trimEnd().endsWith("...") || listing.title.trimEnd().endsWith("…"));
+
 /** The product furthest under its MSRP right now. Under half the MSRP is more likely a wrong price than a deal. */
 function bestToday(items) {
   const ratio = (item) => item.summary.best.currentPrice / item.group.msrp;
-  return items.filter((item) => item.summary.best && item.group.msrp && STEADY_MSRP.has(formatOf(item.group.kind)) && ratio(item) >= 0.5)
+  return items.filter((item) => item.summary.best && item.group.setId && item.group.msrp && STEADY_MSRP.has(formatOf(item.group.kind)) && ratio(item) >= 0.5)
     .sort((x, y) => ratio(x) - ratio(y))[0] || null;
 }
 
@@ -409,7 +413,7 @@ RENDERERS.product = function viewFicha() {
         h("div", { class: "ficha-heading" },
           h("h1", { class: "ficha-title" }, productHeading(group)),
           h("p", { class: "ficha-sub" }, productKindText(group))),
-        h("div", { class: `ficha-best ${best ? "foil" : ""}` },
+        h("div", { class: `ficha-best ${best && isSettled(group, best) ? "foil" : ""}` },
           h("div", { class: "ficha-best-price" },
             h("span", { class: "ficha-best-label" }, best
               ? ["Best price now · ", h("strong", {}, best.storeName), countryTag(best.storeName) ? [" ", countryTag(best.storeName)] : null]

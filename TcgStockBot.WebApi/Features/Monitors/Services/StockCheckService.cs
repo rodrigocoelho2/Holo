@@ -55,6 +55,7 @@ internal interface IStockCheckService
 /// <param name="timeProvider">Clock.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="setService">Learns new sets from the titles of the cycle.</param>
+/// <param name="pageTitleService">Completes the titles a store cuts short.</param>
 internal sealed class StockCheckService(
     IStockTaskRepository stockTaskRepository,
     IStoreRepository storeRepository,
@@ -72,13 +73,17 @@ internal sealed class StockCheckService(
     IGlobalizationHelper globalizationHelper,
     TimeProvider timeProvider,
     ILogger<StockCheckService> logger,
-    ISetService setService) : IStockCheckService
+    ISetService setService,
+    IPageTitleService pageTitleService) : IStockCheckService
 {
     /// <summary>For this long after the owner says a listing in stock is right, it doesn't alert: they just saw it.</summary>
     private static readonly TimeSpan JustSeen = TimeSpan.FromHours(2);
 
     /// <summary>How many stores are searched at the same time.</summary>
     private const int StoresAtOnce = 6;
+
+    /// <summary>How many product pages of one store a cycle may read to complete cut titles. Each page is read once.</summary>
+    private const int PagesInACycle = 40;
 
     private int _cycleNumber;
 
@@ -167,7 +172,7 @@ internal sealed class StockCheckService(
             }
 
             var task = storeTasks[index];
-            var report = await SearchAsync(store, task, context, cancellationToken);
+            var report = await SearchAsync(store, task, context, check, cancellationToken);
             activity.SearchCompleted(report);
             check.Searches++;
 
@@ -220,14 +225,20 @@ internal sealed class StockCheckService(
         }
 
         check.Matches = matches.Count;
-        check.NewAlerts = await AlertAsync(matches, completedSearches, quiet, cancellationToken);
+        var rulesChanged = await alertService.RulesChangedAsync(store.Name);
+        check.NewAlerts = await AlertAsync(matches, completedSearches, quiet, rulesChanged, cancellationToken);
+        if (check.Healthy == true)
+        {
+            await alertService.RulesAppliedAsync(store.Name);
+        }
+
         return check;
     }
 
     /// <summary>Selects the new alerts of a store, writes them down to be delivered and adds them to the history.</summary>
-    private async Task<IReadOnlyList<StockAlert>> AlertAsync(List<StockAlert> matches, HashSet<string> completedSearches, HashSet<string> quiet, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<StockAlert>> AlertAsync(List<StockAlert> matches, HashSet<string> completedSearches, HashSet<string> quiet, bool rulesChanged, CancellationToken cancellationToken)
     {
-        var newAlerts = await alertService.SelectNewAlertsAsync(matches, completedSearches, quiet, alerts => outboxService.AddAsync(alerts, cancellationToken));
+        var newAlerts = await alertService.SelectNewAlertsAsync(matches, completedSearches, quiet, alerts => outboxService.AddAsync(alerts, cancellationToken), rulesChanged);
         if (newAlerts.Count == 0)
         {
             return newAlerts;
@@ -321,14 +332,48 @@ internal sealed class StockCheckService(
     private static bool RunsOn(StockTask task, Store store) =>
         task.Enabled && (task.StoreNames.Count == 0 || task.StoreNames.Contains(store.Name, StringComparer.OrdinalIgnoreCase));
 
-    private async Task<SearchReportDTO> SearchAsync(Store store, StockTask task, CycleContext context, CancellationToken cancellationToken)
+    /// <summary>
+    /// Gives the listings their full titles: the ones already known, and the ones whose set or format only the product page
+    /// tells. A store that doesn't answer is not asked again in this cycle: those listings stay to decide.
+    /// </summary>
+    private async Task<List<StoreListing>> CompleteTitlesAsync(IReadOnlyList<StoreListing> listings, Store store, StockTask task, CycleContext context, StoreCheck check, CancellationToken cancellationToken)
+    {
+        var completed = new List<StoreListing>(listings.Count);
+        foreach (var listing in listings)
+        {
+            var (known, worthReading) = await pageTitleService.KnownAsync(listing);
+            if (worthReading && check.PagesRead < PagesInACycle
+                && context.Matcher.Evaluate(task, known, store.UnmarkedLanguage).Reasons.Any(static reason => reason.Code == MatchReasonCode.TitleCut))
+            {
+                check.PagesRead++;
+                await Task.Delay(context.DelayBetweenRequests, timeProvider, cancellationToken);
+                try
+                {
+                    known = await pageTitleService.ReadAsync(known, cancellationToken);
+                }
+                catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    check.PagesRead = PagesInACycle;
+                    if (logger.IsEnabled(LogLevel.Warning))
+                        logger.LogWarning("Product page not read on {Store}: {Error}", store.Name, exception.Message);
+                }
+            }
+
+            completed.Add(known);
+        }
+
+        return completed;
+    }
+
+    private async Task<SearchReportDTO> SearchAsync(Store store, StockTask task, CycleContext context, StoreCheck check, CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
         var report = new SearchReportDTO { StoreName = store.Name, StockTaskId = task.Id };
 
         try
         {
-            var listings = await storeAdapterResolver.Resolve(store).SearchAsync(store, task.SearchQuery, cancellationToken);
+            var found = await storeAdapterResolver.Resolve(store).SearchAsync(store, task.SearchQuery, cancellationToken);
+            var listings = await CompleteTitlesAsync(found, store, task, context, check, cancellationToken);
 
             report.Succeeded = true;
             report.Listings = listings.Select(listing =>
@@ -406,6 +451,8 @@ internal sealed class StockCheckService(
         public int Failed { get; set; }
 
         public int Matches { get; set; }
+
+        public int PagesRead { get; set; }
 
         /// <summary>Gets or sets whether the store answered; null when it was not asked, or the failure wasn't its own.</summary>
         public bool? Healthy { get; set; }

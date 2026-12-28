@@ -55,6 +55,9 @@ public static partial class ProductKindClassifier
         (new("booster-pack", "Booster"), static title => HasAny(title, "booster pack", "booster", "boosters", "pack")),
     ];
 
+    /// <summary>One Piece starter decks that some stores name without their code.</summary>
+    private static readonly Dictionary<string, int> DeckNames = new() { ["3d2y"] = 14, ["red black sabo"] = 35 };
+
     /// <summary>Kinds only the product identity tells apart (TcgStockBot.Library.Identity).</summary>
     private static readonly ProductKind[] IdentityKinds = [new("blister", "Blister"), new("draft-booster-display", "Draft / Set Booster Display")];
 
@@ -68,7 +71,7 @@ public static partial class ProductKindClassifier
         "varios", "vario", "random", "aleatorio", "aleatoria", "sortido", "sortida", "assorted", "x",
         "novidade", "exclusivo", "exclusive", "oferta", "promo", "promocao", "limitada", "limited", "gratis", "portes", "stock",
         "league", "legends", "product", "products", "produto", "produtos", "unidad", "mazo", "inicial", "espanol",
-        "magic", "gathering", "mtg", "play", "draft", "universes", "beyond", "collector", "sample",
+        "magic", "gathering", "mtg", "play", "draft", "universes", "beyond", "collector", "sample", "coleccion", "ultrapremium", "serie", "series",
     ];
 
     /// <summary>Gets every kind, most specific first, ending with <see cref="Other"/>.</summary>
@@ -145,7 +148,7 @@ public static partial class ProductKindClassifier
     public static int? DeckCode(string title) =>
         DeckCodePattern().Match(title) is { Success: true } match && int.TryParse(match.Groups[1].Value, out var number) && number > 0
             ? number
-            : null;
+            : DeckNames.Where(deck => Has(Pad(title), "starter deck") && Has(Pad(title), deck.Key)).Select(static deck => (int?)deck.Value).FirstOrDefault();
 
     private static List<(string Original, string Normalized)> VariantWords(string title, ProductKind kind, IEnumerable<string> setWords)
     {
@@ -158,12 +161,17 @@ public static partial class ProductKindClassifier
         // ("Perfect Order").
         var withoutStatus = PreOrderPhrase().Replace(title, " ");
         var seen = new HashSet<string>();
+        var series = SeriesNumber().Match(title);
         return WordSplitter().Split(withoutStatus)
             .Where(static token => token.Length > 0)
             .Select(static token => (Original: token, Normalized: TextNormalizer.Normalize(token)))
             .Where(word => !drop.Contains(word.Normalized) && !word.Normalized.All(char.IsDigit) && !IsSeriesCode(word.Normalized) && seen.Add(word.Normalized))
+            .Concat(series.Success ? [($"Series {series.Groups[1].Value}", $"series{series.Groups[1].Value}")] : [])   // "Series 2" and "Series 3" are two products
             .ToList();
     }
+
+    [GeneratedRegex(@"(?i)\bseries?[ -](\d)\b")]
+    private static partial Regex SeriesNumber();
 
     [GeneratedRegex(@"(?i)\b(pr[eé][\s-]?(order|venda|venta|sale|reserva)|preorder|prevenda)\b")]
     private static partial Regex PreOrderPhrase();

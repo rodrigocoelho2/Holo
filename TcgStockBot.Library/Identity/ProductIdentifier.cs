@@ -92,17 +92,13 @@ public sealed partial class ProductIdentifier(IdentityCatalog catalog)
             IsDraft = text.Title.StartsWith(" copy of ", StringComparison.Ordinal),
             IsDamaged = text.Has("embalagem danificada", "selo rasgado", "danificada", "danado", "embalaje danado", "damaged"),
             FullName = text.FullName,
+            NeedsPage = text.IsCut && (text.IsGuess || set is null or { Series: true } || kind == ProductKindClassifier.Other),
         };
     }
 
     /// <summary>The game of a title that names none, from the strongest proof to the weakest.</summary>
     private (TcgGame? Game, GameProof Proof, string Words) GameWithoutName(IdentityText text, string title, ProductKind kind, SetPhrase? local)
     {
-        if (text.Find(["elite trainer box", "booster bundle", "checklane", "pokemon center"]) is { } pokemonFormat)
-        {
-            return (TcgGame.Pokemon, GameProof.Format, pokemonFormat);
-        }
-
         if (OnePieceSetCode().Match(title) is { Success: true } setCode)
         {
             return (TcgGame.OnePiece, GameProof.Code, setCode.Value);
@@ -119,10 +115,16 @@ public sealed partial class ProductIdentifier(IdentityCatalog catalog)
             return (TcgGame.OnePiece, GameProof.Character, character);
         }
 
+        // A known set says more than a format: a Magic set never becomes Pokémon because of the word next to it.
         var set = SetIn(text, null);
         if (set is { Local: false } && !ProductVocabulary.WeakSetNames.Contains(set.Phrase))
         {
             return (set.Game, GameProof.Set, set.SetName);
+        }
+
+        if (text.Find(["elite trainer box", "booster bundle", "checklane", "pokemon center"]) is { } pokemonFormat)
+        {
+            return (TcgGame.Pokemon, GameProof.Format, pokemonFormat);
         }
 
         if (local is not null)
@@ -234,6 +236,12 @@ public sealed partial class ProductIdentifier(IdentityCatalog catalog)
         bool Has(params string[] phrases) => text.Has(phrases);
         const string other = "other";
 
+        // Halloween mini packs of three cards, sold as "BOOster Bundle".
+        if (Has("trick or trade"))
+        {
+            return other;
+        }
+
         if (Has("scene box", "beginner box", "draft night", "illustration box", "storage box", "gift box", "secret lair", "jumpstart", "starter collection",
                 "collector chest", "collectors chest", "event box"))
         {
@@ -295,9 +303,10 @@ public sealed partial class ProductIdentifier(IdentityCatalog catalog)
                 : "blister";
         }
 
-        if (isDisplay)
+        var isHalf = HalfBoxCount().IsMatch(text.Title) || HalfBoxCount().IsMatch(text.Slug);
+        if (isDisplay || isHalf)
         {
-            return Has("half", "meia") || HalfBoxCount().IsMatch(text.Title) ? "half-display"
+            return isHalf || Has("half", "meia") ? "half-display"
                 : Has("draft booster", "draft boosters", "set booster", "set boosters") && !Has("play") ? "draft-booster-display"
                 : "booster-display";
         }

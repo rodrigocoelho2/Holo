@@ -36,9 +36,25 @@ internal interface IAlertService
     /// <param name="completedSearches">The <see cref="StockAlert.SearchKey"/> of each search that succeeded.</param>
     /// <param name="quiet">The <see cref="StockAlert.Key"/> of matches to remember without an alert: the owner already knows them.</param>
     /// <param name="beforeRemembering">Runs with the new alerts before they are remembered as alerted: if it fails, they alert again.</param>
+    /// <param name="knownOnly">Whether offers not seen before are only remembered: the matching rules changed, not the store.</param>
     /// <returns>The new alerts: one per product, for the cheapest store.</returns>
     Task<IReadOnlyList<StockAlert>> SelectNewAlertsAsync(IReadOnlyList<StockAlert> currentMatches, IReadOnlySet<string> completedSearches,
-        IReadOnlySet<string>? quiet = null, Func<IReadOnlyList<StockAlert>, Task>? beforeRemembering = null);
+        IReadOnlySet<string>? quiet = null, Func<IReadOnlyList<StockAlert>, Task>? beforeRemembering = null, bool knownOnly = false);
+
+    /// <summary>
+    /// Whether a store already followed has not been checked yet with the matching rules of this version: what it shows for
+    /// the first time may have been there all along.
+    /// </summary>
+    /// <param name="storeName">The store.</param>
+    /// <returns>True until <see cref="RulesAppliedAsync"/>.</returns>
+    Task<bool> RulesChangedAsync(string storeName);
+
+    /// <summary>
+    /// Remembers that a store was checked with the matching rules of this version.
+    /// </summary>
+    /// <param name="storeName">The store.</param>
+    /// <returns>A task that completes when saved.</returns>
+    Task RulesAppliedAsync(string storeName);
 
     /// <summary>
     /// Adds sent alerts to the history.

@@ -15,6 +15,12 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
 {
     private const int MaxHistoryEntries = 500;
 
+    /// <summary>
+    /// The version of the matching rules. Raise it when a change makes listings match that didn't before: each store then has
+    /// one check in which they are remembered without an alert.
+    /// </summary>
+    private const int MatchingRules = 2;
+
     /// <summary>A drop alerts only when it is at least this share of the last alerted price…</summary>
     private const decimal MinimumDropPercent = 0.01m;
 
@@ -66,7 +72,7 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<StockAlert>> SelectNewAlertsAsync(IReadOnlyList<StockAlert> currentMatches, IReadOnlySet<string> completedSearches,
-        IReadOnlySet<string>? quiet = null, Func<IReadOnlyList<StockAlert>, Task>? beforeRemembering = null)
+        IReadOnlySet<string>? quiet = null, Func<IReadOnlyList<StockAlert>, Task>? beforeRemembering = null, bool knownOnly = false)
     {
         await _stateLock.WaitAsync();
         try
@@ -102,7 +108,7 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
 
                 if (!state.TryGetValue(match.Key, out var memory))
                 {
-                    if (quiet?.Contains(match.Key) != true && (others.Count == 0 || IsBetterNews(bestElsewhere, match.Total, now - others.Max(static other => other.AlertedAt))))
+                    if ((!knownOnly || match.Target is not null) && quiet?.Contains(match.Key) != true && (others.Count == 0 || IsBetterNews(bestElsewhere, match.Total, now - others.Max(static other => other.AlertedAt))))
                     {
                         newAlerts.Add(alert);
                     }
@@ -136,6 +142,40 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
 
             await _alertRepository.SaveStateAsync(state);
             return newAlerts;
+        }
+        finally
+        {
+            _stateLock.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> RulesChangedAsync(string storeName)
+    {
+        await _stateLock.WaitAsync();
+        try
+        {
+            return (await _alertRepository.GetRulesAsync()).GetValueOrDefault(storeName) != MatchingRules
+                && (await _alertRepository.GetStateAsync()).Keys.Any(key => key.StartsWith($"{storeName}|", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            _stateLock.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task RulesAppliedAsync(string storeName)
+    {
+        await _stateLock.WaitAsync();
+        try
+        {
+            var rules = await _alertRepository.GetRulesAsync();
+            if (rules.GetValueOrDefault(storeName) != MatchingRules)
+            {
+                rules[storeName] = MatchingRules;
+                await _alertRepository.SaveRulesAsync(rules);
+            }
         }
         finally
         {

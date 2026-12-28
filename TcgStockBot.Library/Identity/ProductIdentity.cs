@@ -112,6 +112,12 @@ public sealed record ProductIdentity
     /// <summary>Gets the most complete name there is (the address words when the store cut the title short).</summary>
     public string FullName { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Gets a value indicating whether the store cut the title short and what is left, with the address, doesn't settle the
+    /// set and the format: only the product page does.
+    /// </summary>
+    public bool NeedsPage { get; init; }
+
     /// <summary>Gets a value indicating whether the title marks English.</summary>
     public bool IsEnglish => Languages.Contains(ProductIdentifier.English);
 
