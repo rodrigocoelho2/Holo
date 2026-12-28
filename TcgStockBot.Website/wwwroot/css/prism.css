@@ -302,6 +302,12 @@ details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
 /* iOS 26 gives an installed app a screen without the status bar's height while the page is shorter than the screen, and
    everything fixed to the bottom sits that much too high (WebKit 301108): the page is always as tall as the screen. */
 @media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); } }
+/* iOS 26 blurs the top of an installed app unless a fixed strip at the very top says which colour goes behind the clock.
+   The strip paints nothing (its background is clipped to text it doesn't have). More than 10px high, or WebKit doesn't read it. */
+.edge-strip { display: none; }
+@media (display-mode: standalone) {
+  .edge-strip { display: block; position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 2147483647; pointer-events: none; background-color: #15121C; -webkit-background-clip: text; background-clip: text; }
+}
 /* In an installed app 100vh also counts the status bar, so a short page would scroll for nothing. */
 @media (display-mode: standalone) { .app, .lp, .au { min-height: 100dvh; } }
 @media (display-mode: standalone) and (max-width: 1100px) { .sidebar { height: 100dvh; } }

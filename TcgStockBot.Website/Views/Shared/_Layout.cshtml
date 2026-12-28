@@ -41,6 +41,7 @@
     @await RenderSectionAsync("Head", required: false)
 </head>
 <body>
+    <div class="edge-strip" aria-hidden="true"></div>
     @* The light behind every page: two fans of colour that sway slowly (css/prism.css, paused by js/prism.js). *@
     <div class="sky" id="sky" aria-hidden="true"><div class="fan"><i class="ray"></i><i class="ray"></i></div></div>
     @RenderBody()
