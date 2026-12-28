@@ -1403,7 +1403,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 4px 0; }
   .table.offers td:nth-child(1) { grid-column: 1 / -1; }
   .table.offers td:nth-child(2), .table.offers td:nth-child(6) { display: none; }
   .table.offers td:nth-child(3) { overflow: hidden; text-overflow: ellipsis; color: var(--text-2); font-size: 13px; }
-  .table.offers .actions .btn { min-height: 32px; padding: 0 10px; }
+  .table.offers .actions .btn { min-height: 44px; padding: 0 10px; }
   .offer-line { min-width: 0; }
   .product-title { font-size: 28px; }
 }
