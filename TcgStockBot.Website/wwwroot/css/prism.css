@@ -149,6 +149,7 @@ details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
 
 .home-top { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.35fr); gap: 16px 28px; align-items: start; }
 .home-top[hidden] { display: none; }
+.home-top > .format-tiles:only-child { grid-column: 1 / -1; }
 .feature { position: relative; display: flex; align-items: center; gap: 22px; min-height: 280px; color: var(--text); border-radius: 26px; }
 .feature:hover { text-decoration: none; }
 .feature-art { flex: 0 0 46%; max-width: 250px; }

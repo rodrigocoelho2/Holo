@@ -281,10 +281,14 @@ function stockMeter(inStock, stores) {
     Array.from({ length: cells }, (_, index) => h("span", { class: index < lit ? "on" : "" })));
 }
 
+/** Formats whose MSRP is the same for every set. A collection or a tin has a price of its own, so it is not compared. */
+const STEADY_MSRP = new Set(["etb", "display", "bundle", "booster", "blister"]);
+
 /** The product furthest under its MSRP right now. Under half the MSRP is more likely a wrong price than a deal. */
 function bestToday(items) {
   const ratio = (item) => item.summary.best.currentPrice / item.group.msrp;
-  return items.filter((item) => item.summary.best && item.group.msrp && ratio(item) >= 0.5).sort((a, b) => ratio(a) - ratio(b))[0] || null;
+  return items.filter((item) => item.summary.best && item.group.msrp && STEADY_MSRP.has(formatOf(item.group.kind)) && ratio(item) >= 0.5)
+    .sort((x, y) => ratio(x) - ratio(y))[0] || null;
 }
 
 function featureCard(items) {
