@@ -5,7 +5,8 @@ This folder holds full-size screenshots of Holo (formerly TcgStockBot). The READ
 
 ## Images
 
-Taken with example data (nothing real):
+Taken with example data (nothing real). The landing page, sign-in and first-account pictures show the current design; the others are
+still from the previous one:
 
 - `dashboard-radar.png` — Deals: game tabs, new offers, offers, latest moves and stores
 - `dashboard-products.png` — Products: the catalogue

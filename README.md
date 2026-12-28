@@ -47,28 +47,29 @@
 - Each **watched product** (task) says what the product is: the **game** (Pokémon, One Piece, Riftbound, Cyberpunk, Lorcana, Magic or other), the **sets** (none = any), the **product types** (ETB, Booster Bundle, Display…; none = all) and the **language** (English or Japanese), plus the stores. Extra words it must have or must not have (with `a|b` alternatives and `op*` prefixes) are optional.
 - The bot reads every title as **game + set + type + language**, however the store writes it: codes ("ME05"), abbreviations, Spanish set names ("Oscuridad Absoluta" = Pitch Black) and titles cut short. Accessories, single cards, other games and other languages stay out.
 - Every result says **why it shows** or **why it is hidden**. **Not this** and **This is right** teach the bot; everything taught is listed and can be undone.
-- What it isn't sure about (a Spanish set name with no language, a lot, a damaged box, an absurd price) waits in **You decide**, without an alert.
+- What it isn't sure about (a Spanish set name with no language, a set it doesn't know, a lot, a damaged box, an absurd price) waits in **You decide**, without an alert.
+- A title the store cuts short ("Pokemon ME Phantasmal...") is completed from its product page, read once. While the set or
+  the format isn't sure, the offer never alerts and never counts as a best price.
 - It **learns new sets by itself** when two or more stores sell boxes and bundles of a set it doesn't know.
-- Stores, settings, pausing and testing stores are for the **admin** account only.
+- Changing, importing and testing stores, the settings, pausing the bot, the test messages, clearing the alerts and the
+  list of accounts are for the **admin** account only.
 - **Price rule:** **MSRP + a margin** (each type compared with its own MSRP: a booster with a booster's MSRP, a display with a display's) or a **fixed maximum price**.
-- **The right game:** a generic product (booster box, booster, deck…) only counts if the title names the game ("Pokémon",
-  "PKM", "One Piece"…) or one of its known sets, so a Flesh & Blood or Naruto display never shows up as Pokémon.
-  Formats only Pokémon has (ETB, Booster Bundle, UPC…) don't need it.
+- **The right game:** a product only counts if the title names the game ("Pokémon", "PKM", "One Piece"…), one of its known
+  sets or codes, or a format only that game has (ETB, Booster Bundle…). A known set of another game wins over the format.
 - One Piece **starter decks** are recognised by their code (ST-01, ST01, ST 1), whatever the rest of the title says.
 - **Magic: The Gathering:** Play Booster Box/Display, **Collector Booster** (box and single), **Bundle** and Gift Bundle,
   **Commander Deck** (each deck is its own product, even with "Collector Booster Sample Pack" in the title) and Prerelease Pack.
-  Sets from Bloomburrow on (including Final Fantasy, Spider-Man, Avatar, Lorwyn Eclipsed, TMNT, Secrets of
-  Strixhaven, Marvel Super Heroes, The Hobbit, Reality Fracture and Star Trek) are already known. Magic has no reference
-  MSRP: use a **maximum price** on its tasks.
-- Every cycle, the bot searches every store and explains each result: *at your price*, *above · alerts up to €65.99*, *sold out*, *not English*, *a type you don't watch*, *missing the word…*.
+  54 sets are already known, from Core Set 2019 to Star Trek. Magic has no reference MSRP: use a **maximum price** on its
+  tasks.
+- Every cycle, the bot searches every store and explains each result: *at your price*, *above · alerts up to €65.99*, *sold out*, *not English*, *another set*, *a type you don't watch*.
 - Results and alerts carry the **product image** the store returns.
 - Import and export watched products (tasks) as JSON from the **More** menu in *Watching*.
 
 **Products (the catalogue) and prices**
 
-- **Products** (the home page): pick the **game**, then the **format** (Elite Trainer Box, Booster Display,
-  Collector, Bundles, Boosters, Blisters, Collections, Tins, Decks, Prerelease) and you get that product from **every set**, newest
-  first. Each card has the set, the photo, "from €X", "−8% vs MSRP", the 30-day change and "in stock at 3 of 5 stores".
+- **Products** (the home page) opens with **Best price today**: the ETB, display, bundle, booster or blister furthest under its
+  MSRP (only for games with an MSRP). Pick the **game**, then the **format** (Elite Trainer Box, Booster Display, Collector, Bundles,
+  Boosters, Blisters, Collections, Tins, Decks, Prerelease) and you get that product from **every set**, newest first. Each card has the set, the photo, "from €X", "−8% vs MSRP" and "3 of 5 stores".
   Filters by store and "in stock only"; sort by newest set, cheapest, most stores in stock, biggest drop or name.
 - **One product = game + set + format**, whichever watched product found it. The bot recognises the set from the
   store's title: the name ("Pitch Black"), the code ("ME05", "OP-13", "op13") or other names. So "Pitch Black ETB",
@@ -76,12 +77,12 @@
   single watched product for every ETB.
 - **Product page:** at the top, the cheapest in stock and the button to open the store; right below, **the price in
   every store, cheapest first** (with PT/ES, "−8% vs MSRP" and when it was checked), with sold-out stores folded away.
-  Then the price facts (all-time low, 30-day change, MSRP), the **other formats of the same set**, the **price chart**
-  by period, the history of changes and the corrections (split or merge listings).
-- **Shipping included:** each store can have a shipping cost and the amount from which shipping is free (in *Stores →
-  Edit → Shipping*). The store order, "cheapest" and the alerts count shipping: an ETB at €52 + €6 shipping ranks
-  behind one at €55 with free shipping. Each row shows "+ €4.99 shipping" or "Free shipping"; stores without shipping
-  set count as €0.
+  Then the price facts (all-time low, 30-day change, MSRP), the **other formats of the same set**, **Tell me at €X** (a price
+  to wait for), the **price chart** by period, the history of changes and the corrections (split or merge listings).
+- **Shipping included:** each store can have a shipping cost and the amount from which shipping is free (all of them in one
+  list, in *Stores → Shipping*). The store order, "cheapest" and the alerts count shipping: an ETB at €52 + €6 shipping ranks
+  behind one at €55 with free shipping. Each row shows "+ €4.99 shipping", "Free shipping" or
+  "shipping not set": a store without a value is ordered by its price alone, and the app says so.
 - **Lowest price ever:** when today's best price is the lowest the bot has seen at any store (for a product followed
   for at least a week), the card and the product page show **Lowest price ever**.
 - **Restocks:** the product page says how many times it came back in stock at each store and when the last one was,
@@ -93,11 +94,11 @@
 - A calendar of upcoming sets, as a **list** (pre-orders open, coming up, already out) or **month by month**, with the
   release date and when pre-orders open. Each release can be linked to the product you watch, to see its offers right
   there; if you don't watch it yet, **Watch** opens the search already filled in.
-- **Sets:** the bot already knows the English sets of Pokémon (Scarlet & Violet and Mega Evolution), One Piece
-  (OP-01 to OP-18, EB and PRB), Riftbound, Cyberpunk and Magic (`Features/Sets/Data/set-defaults.json`), and every one
+- **Sets:** the bot already knows the English sets of Pokémon (from Sword & Shield: Rebel Clash on), One Piece
+  (OP, EB and PRB), Riftbound, Cyberpunk and Magic (`Features/Sets/Data/set-defaults.json`), and every one
   with a date **shows up in Releases by itself** (tagged *Built-in*). Editing one saves the pre-order date, notes and
-  link. A new set comes in when you add it in Releases: its name (without the game in front) and its **other names in
-  stores** (for example `ME06`) start grouping that set's products in Products.
+  link. A new set comes in when the bot learns it from the stores, or when you add it in Releases: its name (without the
+  game in front) and its **other names in stores** (for example `ME06`) start grouping that set's products in Products.
 - Each release shows what the stores have of that set ("4 products · 3 in stock · from €54.99") and opens Products
   with only that set.
 
@@ -108,7 +109,8 @@
 - **WhatsApp** (CallMeBot), **Telegram** (your own bot) and **email** (SMTP), with a direct link to the product page.
 - Alerts mention the store's shipping ("+ €4.99 shipping" or "free shipping") when it's set.
 - An optional **daily summary** at the hour you pick: the alerts of the last 24 hours, what's in stock at your price and the stores with errors.
-- A product is only announced once while it stays in stock, unless **its price drops**.
+- **One alert per product**, for the cheapest store, with the others in the same message. It is only announced once while it
+  stays in stock, unless **its price drops**.
 - **Pre-orders** are marked in the alert and on the dashboard.
 - Stores that don't put the language in the title can **alert anyway, with "check the language"**.
 
@@ -116,29 +118,36 @@
 
 - **Deals** (formerly Radar): the offers you can buy right now. **What's new** in the last 24 hours as big cards (photo, store, price and "−8% vs MSRP"); the ones still available in a list you filter by type and sort by date, price or MSRP. Beside them, the **latest moves** (restocks, drops and pre-orders, with the game), store health and activity.
 - **Watching:** a card per product or set with its price rule and, **per type** (ETB, Bundle, Display, Booster), the best price right now. Each one has its own page: the limits per type, what the stores have (by type or by store) and why it alerted or not, the price history and the alerts.
-- **Watch a product:** search every store at once, tick the right results and the rules (name, types, MSRP + margin, words, stores) are suggested from them.
+- **Watch a product**, in two steps: write what you want ("pitch black etb") and the game, set and type are read from it; then
+  check what the stores have right now, say **Not this** where needed, and set the price.
+- **You decide:** the results the bot isn't sure about, each with its reason and two answers; what you taught; and the new sets it learned.
 - **Stores:** Portuguese and Spanish stores grouped by **area** (Portugal, Spain, Europe) and **tier**, with how each search went on the last cycle, tags and notes. **Detect** the platform from a link, **test** several stores at once, and turn off the ones that keep failing. **Test a store** opens from here.
-- **Menu in two groups:** **Shop** (Products, Deals, Releases), to buy, and **Bot** (Watching, Alerts, Stores, Settings), to set it up.
-- **Holo design:** navigation bar at the top (a tab bar at the bottom on the phone), titles and prices in Space Grotesk
-  and text in Instrument Sans (served by the app itself), green for "in stock" and "below MSRP", and a "box" in the
-  set's colours when the store has no photo.
+- **Menu in two groups:** **Shop** (Products, Deals, Releases), to buy, and **Bot** (Watching, You decide, Alerts, Stores, Settings), to set it up.
+- **Holo design, "Prism":** a menu on the left (a tab bar at the bottom on the phone), a slow prism light behind the pages,
+  titles and prices in Gabarito and text in Instrument Sans (served by the app itself), green for "in stock" and "below MSRP",
+  a sealed box in 3D when the store has no photo, and foil on one thing only: the best price. The motion stops with the
+  system's *reduce motion* setting, and the light rests after 20 seconds without use.
 - **Themes:** Holo, Coral, Lavender and Ocean, in dark (the default), light or automatic mode.
 - **Accounts:** everyone signs in with their own user (Sign in / Create account, or **Sign in with Discord**), with "Keep me signed in"; the admin manages the accounts. A **landing page** for visitors who aren't signed in.
 - **In English**, with prices in euros (€54.99) and European dates.
-- **Phone app:** tab bar at the bottom, and it installs on the home screen with the Holo icon.
-- Shortcuts: `1`–`7` switch pages, `N` watches a new product, `/` jumps to search and `R` checks now.
+- **Phone app:** tab bar at the bottom, it installs on the home screen with the Holo icon, and it has a page of its own for when
+  there is no connection.
+- Shortcuts: `1`–`8` switch pages, `N` watches a new product, `/` jumps to search and `R` checks now.
 
 **Built to run at home**
 
 - Two containers in one `docker-compose.yml`, made for a UGREEN NAS: the **bot** and the **dashboard** with sign-in.
 - Each store is read only through what it allows: the store's public search, an official API or an affiliate feed. It never gets around CAPTCHAs or anti-bot protection.
+- Six stores are searched at the same time, with one request at a time to each site. A full check of 28 stores (about 420
+  searches) took between 5 and 6 minutes (December 2026).
 - Request limits per domain, honours stores' `Retry-After` and never writes secrets to the logs.
 
 > It only watches and alerts: you do the buying.
 
 ## Screenshots
 
-With example data: invented stores, example prices and drawings instead of photos (when a store returns the product photo, it replaces the drawing).
+The welcome pages show the current design. The pictures of the pages behind the sign-in are from the previous one, with example data;
+they work the same way, and new ones are on the way.
 
 ### Shopping
 <img src="docs/images/shop.png" alt="Phone: Products, a product page, Deals and Releases">
@@ -185,7 +194,7 @@ Four colours (Holo, Coral, Lavender and Ocean), each in dark (the default), ligh
   [on the phone](docs/screenshots/dashboard-about-phone.png) · [Sign in](docs/screenshots/dashboard-sign-in.png) ·
   [Sign in on the phone](docs/screenshots/dashboard-sign-in-phone.png) ·
   [first account, with the setup key](docs/screenshots/dashboard-create-account.png)
-- The approved HTML mocks are in [`docs/mocks`](docs/mocks): the landing page with Sign in (`holo-welcome.html`)
+- The HTML mocks of the previous design are in [`docs/mocks`](docs/mocks): the landing page with Sign in (`holo-welcome.html`)
   and the app's screens. Open them in a browser.
 </details>
 
@@ -211,6 +220,9 @@ Two containers:
 
 **Updating:** `git pull` in the folder and the same `docker compose up -d --build --remove-orphans`. `.env` isn't in git, so it's never touched. If you come from a version with the proxy (`price-proxy`), `--remove-orphans` removes that container, and any `OutboundHttp__Proxy__…` lines left in `.env` are ignored.
 
+**How often it checks:** a new installation starts at 10 minutes, ± 2. In **Settings → Checks**, 20 minutes or more is kinder to
+the stores.
+
 Settings, tasks, history and releases live in the `tcgstockbot-data` volume; the session keys (so "keep me signed in"
 survives updates) live in the `tcgstockbot-keys` volume. Never run `docker compose down -v`, which deletes them.
 
@@ -224,11 +236,12 @@ If the site is public, set `ALLOW_REGISTRATION=false` in `.env`.
 
 ## Accounts, sign-in and the phone app
 
-The app is in **English**. The addresses are `#/products` (the home page), `#/radar` (Deals), `#/watching`, `#/releases`, `#/alerts`,
-`#/stores` and `#/settings`; the old Portuguese links still work.
+The app is in **English**. The addresses are `#/products` (the home page), `#/radar` (Deals), `#/watching`, `#/decide` (You decide), `#/releases`,
+`#/alerts`, `#/stores` and `#/settings`; the old Portuguese links still work.
 
 - **Accounts:** everyone signs in with their own user name and password. Accounts live in the bot (`data/users.json`),
-  with the password stored only as a hash (PBKDF2). Everyone sees and changes the same products, stores and alerts.
+  with the password stored only as a hash (PBKDF2). Everyone shares the same watched products and alerts; the stores and the
+  settings are changed by the admin only.
 - **First visit:** with no accounts, `http://<nas-ip>:5080` opens **Set up Holo** to create the first account,
   which becomes the **admin**. It asks for the **setup key**: the `DASHBOARD_PASSWORD` from `.env`, so nobody else on the network can create it before you.
 - **Sign in / Create account:** anyone without an account creates one on the **Create account** tab (like in Living Dex).
@@ -441,7 +454,7 @@ How it works:
 
 ## Alerts, price drops and history
 
-- **In stock:** a product that passes the task (what it is, language, stock and maximum price) alerts once. It doesn't
+- **In stock:** an offer that passes the task (game, set, type, language, stock and price) alerts once. It doesn't
   alert again while it stays in stock, unless the price drops.
 - **One alert per product:** the same product in several stores alerts once, for the cheapest (with shipping, when it is
   known), and the message says where else it is. Another store alerts again only when it is cheaper.
@@ -465,6 +478,8 @@ How it works:
   *When stores restock* grid shows restocks by weekday and hour (Portugal time), for every store or just one, and each
   store has a line like "Usually Tue · 10:00–12:00 · 9 restocks". The pattern only shows from 5 restocks; before that,
   it says how many it has seen.
+- **When the matching rules change** in a new version, each store has one check in which what it already had is remembered without
+  an alert (`data/alert-rules.json`).
 - v3.0's `alert-state.json` is still read; from the first cycle it also stores the price.
 
 ## Products (the catalogue)
@@ -475,10 +490,10 @@ MSRP and the **30-day move** (the lowest price now against 30 days ago). Each pr
 the chart by period and by store (when a store is sold out, its line turns dashed and lighter), the history of changes
 and the Cardmarket search.
 
-- **It's automatic.** Each product a task recognises is grouped by **set** (the task that found it) and **product
-  type**, detected from the title: ETB, Booster Bundle, Booster Display, Half Display, Booster, Blister, Checklane, Tin,
-  Mini Tin, Premium/Ultra/Super Premium Collection, and so on. The words left in the title (a Pokémon on a blister, the
-  set in a task that isn't for one set) tell variants apart.
+- **It's automatic.** Each product a task recognises is grouped by the **set** its title names and by **product type**: ETB,
+  Booster Bundle, Booster Display, Half Display (18 boosters), Booster, Blister, Checklane, Tin, Mini Tin, Premium/Ultra/Super
+  Premium Collection, and so on. Products that belong to no set (many collections and tins) are grouped by the task that found
+  them. The words left in the title (a Pokémon on a blister, a deck's name) tell variants apart.
 - **Manual corrections**, on the product page:
   - **Split** takes a listing out of the product, into a product of its own or another one;
   - **Merge a listing…** brings another store's listing into the product;
@@ -551,7 +566,8 @@ Set in the `OutboundHttp` section (in Docker, `OutboundHttp__…` in `.env`):
 ```
 TcgStockBot.slnx
 ├── Directory.Build.props / Directory.Packages.props   # net10.0, nullable; central package versions
-├── TcgStockBot.Library/        # shared: Enums (TcgGame, TaskLanguage…), ServiceApiResponse, validation, text (language, price)
+├── TcgStockBot.Library/        # shared: Enums (TcgGame, TaskLanguage…), ServiceApiResponse, validation, text (type, price)
+│   └── Identity/               # reads a title as game + set + type + language, and learns new sets
 ├── TcgStockBot.WebApi/         # the bot: background monitor + JSON API (x-api-key)
 │   ├── Program.cs
 │   ├── TcgStockBotStartup.cs   # registrations (AddSingleton, repository before service) + pipeline
@@ -559,7 +575,8 @@ TcgStockBot.slnx
 │   │   └── Http/               # outgoing: per-domain limits, Retry-After, logs without secrets
 │   └── Features/
 │       ├── TcgStockBotOptions.cs
-│       ├── StockTasks/  Stores/  Alerts/  Monitors/  Settings/  Notifications/
+│       ├── StockTasks/  Stores/  Alerts/  Monitors/  Settings/  Notifications/  Push/
+│       ├── Sets/  Lessons/  Finders/  Targets/   # known sets, what you taught, the Watch search, Tell me at €X
 │       ├── Compares/  PriceHistories/  Msrps/   # catalogue (Products), price history, MSRP
 │       ├── Releases/                             # Releases (data/releases.json)
 │       ├── Users/                                # accounts (data/users.json, PBKDF2)
@@ -576,8 +593,8 @@ TcgStockBot.slnx
 │   ├── Model/{Feature}/        # "fat models": call the WebApi through the Sdk
 │   ├── Security/               # cookie sign-in, attempt limits, session keys
 │   ├── Views/Dashboard/{Index,Landing}.cshtml, Views/Account/{SignIn,CreateAccount}.cshtml, Views/Shared/_Layout.cshtml
-│   └── wwwroot/                # css/{dashboard,public}.css, js/ (core, shell, one per page, editors, landing, main),
-│                               # img/ (logo and app icons), manifest.webmanifest, fonts/
+│   └── wwwroot/                # css/{dashboard,prism,public,offline}.css, js/ (prism, core, shell, one per page, main),
+│                               # img/ (logo and app icons), manifest.webmanifest, sw.js, offline.html, fonts/
 ├── TcgStockBot.UnitTest/       # xUnit, one folder per feature (+ Sdk ↔ WebApi contract test)
 └── docs/                       # README images, screenshots and the HTML mocks
 ```
@@ -601,6 +618,9 @@ dotnet user-secrets --project TcgStockBot.WebApi set "WhatsApp:ApiKey" "<key>"
 ```bash
 dotnet test TcgStockBot.slnx
 ```
+
+597 tests (December 2026). The product identity is checked against 1,651 store titles labelled by hand and 210 older ones that were
+never used to tune it.
 
 `SdkContractTests` fails if a WebApi DTO gains, loses or changes a property without the Sdk copy following.
 
