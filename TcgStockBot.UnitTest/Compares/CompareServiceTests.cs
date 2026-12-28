@@ -257,14 +257,23 @@ public sealed class CompareServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task UnknownSet_IsGroupedByItsTask()
+    public async Task ProductWithoutASet_IsGroupedByItsTask()
     {
-        await _history.RecordAsync([Seen("Loja A", "Aurora Skies Elite Trainer Box", 59.99m, task: "pkm-etb")]);
+        _tasks.Items.Add(new StockTask { Id = "pkm-collections", Name = "Pokémon Collections", Kinds = ["collection"] });
+        await _history.RecordAsync([Seen("Loja A", "Pokémon Knock Out Collection", 15.99m, task: "pkm-collections")]);
 
         var group = Assert.Single(await ListAsync());
 
-        Assert.StartsWith("pkm-etb|etb|", group.Key);
+        Assert.StartsWith("pkm-collections|collection|", group.Key);
         Assert.Null(group.SetId);
+    }
+
+    [Fact]
+    public async Task UnknownSet_WaitsForTheOwner()
+    {
+        await _history.RecordAsync([Seen("Loja A", "Aurora Skies Elite Trainer Box", 59.99m, task: "pkm-etb")]);
+
+        Assert.Empty(await ListAsync());
     }
 
     [Fact]

@@ -55,10 +55,13 @@ public sealed class GameCheckTests
 
     [Theory]
     [InlineData("Perfect Order Booster Box")]
-    [InlineData("Pokémon Booster Display (36)")]
     [InlineData("PKM ME04 Booster Display")]
     public void TheGameOrASet_Passes(string title) =>
         Assert.Equal(MatchOutcome.Match, Matching.Evaluate(PokemonDisplay, Listing(title), UnmarkedLanguagePolicy.English, null, Sets));
+
+    [Fact]
+    public void ADisplayWithoutItsSet_IsForTheOwnerToDecide() =>
+        Assert.Equal(MatchOutcome.Review, Matching.Evaluate(PokemonDisplay, Listing("Pokémon Booster Display (36)"), UnmarkedLanguagePolicy.English, null, Sets));
 
     [Fact]
     public void PokemonOnlyKinds_NeedNoGameName() =>
