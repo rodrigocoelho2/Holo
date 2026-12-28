@@ -302,6 +302,9 @@ details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
 /* iOS 26 gives an installed app a screen without the status bar's height while the page is shorter than the screen, and
    everything fixed to the bottom sits that much too high (WebKit 301108): the page is always as tall as the screen. */
 @media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); } }
+/* In an installed app 100vh also counts the status bar, so a short page would scroll for nothing. */
+@media (display-mode: standalone) { .app, .lp, .au { min-height: 100dvh; } }
+@media (display-mode: standalone) and (max-width: 1100px) { .sidebar { height: 100dvh; } }
 @media (max-width: 1100px) {
   .mobile-bar { min-height: calc(var(--edge-top) + 56px); padding-top: var(--edge-top); padding-bottom: 8px; }
   .sidebar { padding-top: calc(var(--edge-top) + 12px); padding-bottom: calc(var(--edge-bottom) + 8px); }
