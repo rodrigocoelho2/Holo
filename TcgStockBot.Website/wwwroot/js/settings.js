@@ -50,7 +50,7 @@ RENDERERS.settings = function viewSettings() {
       h("h2", { id: "rhythm-h" }, "Checks"),
       h("p", { class: "muted small" }, "Saved in the bot, for every browser."),
       h("div", { class: "fields three" },
-        numberField("Interval between cycles", "interval", "min", "At least 1. Between 5 and 15 is kind to the stores.", 1),
+        numberField("Interval between cycles", "interval", "min", "At least 1. 20 or more is kind to the stores.", 1),
         numberField("Random variation", "jitter", "± min", "Added to the interval so checks don't always land at the same time.", 0),
         numberField("Pause between requests", "delay", "s", "Between consecutive requests to the same store.", 0),
         numberField("Turn a store off after", "autoDisable", "cycles", "Failed cycles in a row before the bot turns the store off and tells you. 0 = never.", 0),
