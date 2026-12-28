@@ -195,6 +195,8 @@ RENDERERS.products = function viewCatalog() {
   const onlySet = state.catalogSet ? state.compare.find((group) => group.setId === state.catalogSet) : null;
   if (state.catalogSet && !onlySet) state.catalogSet = null;
 
+  const atHome = state.catalogKind === "all" && !state.catalogSet;
+  const home = h("div", { class: "home-top" }, atHome ? [featureCard(inTab), formatTiles(inTab, formatCounts)] : null);
   const grid = h("div", { class: "catalog-grid" });
   const counter = h("p", { class: "catalog-count" });
   const more = h("div", { class: "center" });
@@ -222,11 +224,12 @@ RENDERERS.products = function viewCatalog() {
       h("span", { class: "muted" }, ` · ${CATALOG_SORTS[state.catalogSort].toLowerCase()} first`),
       oldCount || state.catalogOld ? " · " : "", oldCount || state.catalogOld ? h("button", { type: "button", class: "text-link small", onclick: () => { state.catalogOld = !state.catalogOld; renderGrid(); } },
         state.catalogOld ? "Hide the ones not seen lately" : `${oldCount} not seen lately`) : "");
-    grid.replaceChildren(...(visible.length
+    home.hidden = searching;
+    Prism.glide(grid, () => grid.replaceChildren(...(visible.length
       ? visible.slice(0, state.catalogShown).map(catalogCard)
       : [h("div", { class: "card soft span-all" }, emptyState("grid", all.length === 0 ? "The catalogue is still empty." : "No products with these filters.",
         all.length === 0 ? "After the first cycle, everything the bot finds for the products you watch shows up here, grouped by set and format." : null,
-        all.length === 0 ? linkButton("Watch a product", routeHash("watch"), { iconName: "plus", kind: "primary" }) : null))]));
+        all.length === 0 ? linkButton("Watch a product", routeHash("watch"), { iconName: "plus", kind: "primary" }) : null))])));
     more.replaceChildren(visible.length > state.catalogShown
       ? button(`Show ${Math.min(48, visible.length - state.catalogShown)} more`, { onClick: () => { state.catalogShown += 48; renderGrid(); } })
       : "");
@@ -243,17 +246,14 @@ RENDERERS.products = function viewCatalog() {
   };
 
   return [
-    h("header", { class: "page-head" },
-      h("div", { class: "page-title" },
-        h("span", { class: "page-eyebrow" }, "Products"),
-        h("h1", {}, "Lowest prices, every store."),
-        h("p", {}, `${enabledStores().length} stores in Portugal and Spain, checked every few minutes. Newest sets first.`)),
-      h("div", { class: "page-actions" },
-        searchField(state.catalogQuery, "Search sets, codes, stores", (value) => { state.catalogQuery = value; rerender(); }, "catalog-search", "Search products"))),
-    gameCards(all),
-    h("div", { class: "format-chips", role: "group", "aria-label": "Format" },
+    h("header", { class: "products-top" },
+      h("h1", { class: "sr-only" }, "Products"),
+      gameCards(all),
+      searchField(state.catalogQuery, "Search sets, codes, stores", (value) => { state.catalogQuery = value; rerender(); }, "catalog-search", "Search products")),
+    atHome ? home : h("div", { class: "format-chips", role: "group", "aria-label": "Format" },
       formatChip("all", "All formats", inTab.length),
       FORMATS.filter(([id]) => formatCounts.has(id)).map(([id, label]) => formatChip(id, label, formatCounts.get(id)))),
+    h("div", { class: "page-title" }, h("h2", {}, state.catalogKind === "all" ? "Every product" : formatLabel(state.catalogKind))),
     h("div", { class: "catalog-toolbar" },
       h("div", { class: "catalog-count-row" }, counter,
         onlySet ? h("button", {
@@ -269,8 +269,9 @@ RENDERERS.products = function viewCatalog() {
   ];
 };
 
-/** The pack drawn when a product has no photo: its kind and its set. */
-const productPack = (group) => ({ kind: group.kindLabel || kindLabel(group.kind), name: productHeading(group) });
+/** The box drawn when a product has no photo: its kind and its set. */
+const PACK_SHAPES = { etb: "etb", display: "box", collector: "box", bundle: "bun", booster: "bli", blister: "bli", collection: "etb", tin: "bun", deck: "deck", prerelease: "bun", other: "etb" };
+const productPack = (group) => ({ shape: PACK_SHAPES[formatOf(group.kind)] || "etb", name: productHeading(group) });
 
 /** One bar per store (up to 12), the ones with stock lit. */
 function stockMeter(inStock, stores) {
@@ -280,11 +281,42 @@ function stockMeter(inStock, stores) {
     Array.from({ length: cells }, (_, index) => h("span", { class: index < lit ? "on" : "" })));
 }
 
+/** The product furthest under its MSRP right now. Under half the MSRP is more likely a wrong price than a deal. */
+function bestToday(items) {
+  const ratio = (item) => item.summary.best.currentPrice / item.group.msrp;
+  return items.filter((item) => item.summary.best && item.group.msrp && ratio(item) >= 0.5).sort((a, b) => ratio(a) - ratio(b))[0] || null;
+}
+
+function featureCard(items) {
+  const item = bestToday(items);
+  if (!item) return null;
+  const { group, summary } = item;
+  return h("a", { class: "feature", href: routeHash("product", group.key) },
+    h("span", { class: "feature-art", "data-hero": group.key }, productArt({ imageUrl: item.image, game: group.game, title: group.title, query: group.kindLabel, size: "hero", pack: productPack(group) })),
+    h("span", { class: "feature-text" },
+      h("span", {}, "Best price today"),
+      h("strong", {}, productHeading(group)),
+      h("span", {}, productKindText(group)),
+      h("span", { class: "feature-price foil" }, rollingPrice(summary.best.currentPrice, `today ${group.key}`)),
+      h("span", {}, `at ${summary.best.storeName}, MSRP ${money(group.msrp)}`)));
+}
+
+/** One tile per format: its box, how many products and the lowest price. */
+function formatTiles(items, counts) {
+  return h("div", { class: "format-tiles", role: "group", "aria-label": "Format" }, FORMATS.filter(([id]) => counts.has(id)).map(([id, label]) => {
+    const prices = items.filter((item) => formatOf(item.group.kind) === id && !item.soldOut).map((item) => item.from);
+    const count = counts.get(id);
+    const art = h("div", { class: "art has-box" }, Prism.box(PACK_SHAPES[id], `${state.game} ${id}`));
+    return h("button", { type: "button", class: "format-tile", onclick: () => { state.catalogKind = id; state.catalogShown = 48; renderView(true); window.scrollTo({ top: 0 }); } },
+      art, h("strong", {}, label), h("span", {}, `${count} ${count === 1 ? "product" : "products"}`), h("span", {}, prices.length ? `from ${money(Math.min(...prices))}` : "none in stock"));
+  }));
+}
+
 function catalogCard(item) {
   const { group, summary } = item;
   const badge = item.soldOut ? "Sold out" : setBadge(group);
-  return h("a", { class: `catalog-card ${item.soldOut ? "sold-out" : ""}`, href: routeHash("product", group.key) },
-    h("div", { class: "catalog-art" },
+  return h("a", { class: `catalog-card ${item.soldOut ? "sold-out" : ""}`, href: routeHash("product", group.key), "data-flip": group.key },
+    h("div", { class: "catalog-art", "data-hero": group.key },
       productArt({ imageUrl: item.image, game: group.game, title: group.title, query: group.kindLabel, size: "hero", pack: productPack(group) }),
       group.setCode ? h("span", { class: "set-code-badge" }, group.setCode) : null,
       badge ? h("span", { class: `set-badge ${item.soldOut ? "out" : ""}` }, badge) : null),
@@ -363,7 +395,7 @@ RENDERERS.product = function viewFicha() {
     back,
     h("div", { class: "ficha-layout" },
       h("aside", { class: "ficha-aside" },
-        h("div", { class: "ficha-art" }, productArt({ imageUrl: item.image, game: group.game, title: group.title, query: group.kindLabel, size: "hero", pack: productPack(group) })),
+        Prism.tilt(h("div", { class: "ficha-art", "data-hero": group.key }, productArt({ imageUrl: item.image, game: group.game, title: group.title, query: group.kindLabel, size: "hero", pack: productPack(group) }))),
         fichaFacts(group, item, lastSeenListing)),
       h("section", { class: "ficha-main" },
         h("div", { class: "catalog-meta" }, gamePill(group.game),
@@ -373,13 +405,13 @@ RENDERERS.product = function viewFicha() {
         h("div", { class: "ficha-heading" },
           h("h1", { class: "ficha-title" }, productHeading(group)),
           h("p", { class: "ficha-sub" }, productKindText(group))),
-        h("div", { class: "ficha-best" },
+        h("div", { class: `ficha-best ${best ? "foil" : ""}` },
           h("div", { class: "ficha-best-price" },
             h("span", { class: "ficha-best-label" }, best
               ? ["Best price now · ", h("strong", {}, best.storeName), countryTag(best.storeName) ? [" ", countryTag(best.storeName)] : null]
               : "Not in stock in any store"),
             h("div", { class: "ficha-price-row" },
-              h("span", { class: "price-xl" }, money(item.from)),
+              h("span", { class: "price-xl" }, rollingPrice(item.from, `best ${group.key}`)),
               item.lowestEver ? h("span", { class: "low-badge", title: "No store had it cheaper since the bot started watching" }, "Lowest price ever") : null,
               best ? msrpPill(best.currentPrice, group.msrp) : h("span", { class: "ficha-best-label" }, "last price"),
               group.msrp ? h("span", { class: "ficha-best-label" }, `MSRP ${money(group.msrp)}`) : null),

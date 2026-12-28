@@ -430,54 +430,29 @@ function productKind(...texts) {
   return { shape: "box", label: "" };
 }
 
-const SHAPES = {
-  box: "M20 38L50 24L80 38V70L50 84L20 70ZM20 38L50 52L80 38M50 52V84",
-  pack: "M33 16H67L70 22L66 27L70 32V82H30V32L34 27L30 22ZM30 36H70M30 74H70",
-  bundle: "M22 34H58V84H22ZM30 26H66V76H58M38 18H74V68H66",
-  premium: "M12 36L58 26L88 38V66L42 78L12 66ZM12 36L42 48L88 38M42 48V78",
-  tin: "M30 24H70V84H30ZM30 34H70M26 22H74V30H26Z",
-  display: "M18 42H82V82H18ZM18 42L28 30H72L82 42M30 50V74M42 50V74M54 50V74M66 50V74",
-};
+/** The 3D box (js/prism.js) for each kind of drawing. */
+const BOX_SHAPES = { box: "etb", pack: "bli", bundle: "bun", premium: "etb", tin: "bun", display: "box" };
 
-/**
- * The picture of a product: the store's photo when there is one, otherwise a line drawing of the product kind
- * in the colour of its game. size: "hero" (cards), "thumb" (rows), "mini".
- */
-/** Colour pairs of the "pack" drawn for a product without a photo; the set name picks one, so a set keeps its colours. */
-const PACK_COLORS = [["#3A3550", "#7C6BDA"], ["#D2463C", "#7A1F2B"], ["#3C7BE0", "#1B3D8F"], ["#E0B33C", "#9C6B1E"],
-  ["#E8613A", "#5B2A86"], ["#33A07A", "#1F5D7A"], ["#F2C14E", "#E0703A"], ["#2F8F9D", "#1E3F5A"], ["#B23A48", "#2D2A4A"]];
-
-function packColors(name) {
-  let hash = 0;
-  for (const character of String(name || "")) hash = (hash * 31 + character.codePointAt(0)) >>> 0;
-  return PACK_COLORS[hash % PACK_COLORS.length];
-}
-
-/** A tilted "pack" with the kind and the set, for products without a photo. */
-function packDrawing(pack) {
-  const [from, to] = packColors(pack.name);
-  return h("div", { class: "pack", style: `--pack-1:${from};--pack-2:${to}`, "aria-hidden": "true" },
-    h("span", { class: "pack-kind" }, pack.kind || ""), h("span", { class: "pack-name" }, pack.name || ""));
-}
-
+/** The product as the store shows it, or its box in 3D when there is no photo. */
 function productArt({ imageUrl, game, title, query, size = "thumb", caption = false, pack = null }) {
   const kind = productKind(title, query);
   const box = h("div", { class: `art ${size} ${gameClass(game)}` });
-  const drawing = pack ? packDrawing(pack) : svg("svg", { class: "art-shape", viewBox: "0 0 100 100", "aria-hidden": "true" }, svg("path", { d: SHAPES[kind.shape] }));
-  if (pack) box.style.setProperty("--pack-tint", packColors(pack.name)[0]);
-  if (pack) box.classList.add("has-pack");
+  const drawBox = () => { box.classList.add("has-box"); box.prepend(Prism.box(pack?.shape || BOX_SHAPES[kind.shape], pack?.name || query || title, pack?.name || "")); };
   const src = safeHref(imageUrl);
   if (src) {
     const image = h("img", { src, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
-    image.addEventListener("error", () => { image.remove(); box.classList.remove("has-photo"); box.prepend(drawing); });
+    image.addEventListener("error", () => { image.remove(); box.classList.remove("has-photo"); drawBox(); });
     box.classList.add("has-photo");
     box.append(image);
   } else {
-    box.append(drawing);
+    drawBox();
   }
   if (caption && kind.label) box.append(h("span", { class: "art-caption" }, kind.label));
   return box;
 }
+
+/** A price that rolls from its last value (or up to it when the page opens). */
+const rollingPrice = (value, key) => (value === null || value === undefined ? money(value) : h("span", { "data-roll": value, "data-roll-key": key }, money(value)));
 
 /* --------------------------------------------------------- derived data -- */
 

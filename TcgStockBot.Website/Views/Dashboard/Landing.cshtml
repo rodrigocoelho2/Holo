@@ -18,10 +18,10 @@
     };
     var cards = new[]
     {
-        ("ME05", "Pitch Black", "Elite Trainer Box", "54.99", "−8%", 4, "#1A2150", "#0E1230"),
-        ("OP13", "OP-13", "Booster Box", "119.90", "−11%", 3, "#5A2018", "#22100C"),
-        ("RB01", "Origins", "Booster Display", "104.90", "MSRP", 5, "#0F3B37", "#08201D"),
-        ("ME04", "Chaos Rising", "Booster Bundle", "28.50", "−5%", 2, "#3A1838", "#1B0F22"),
+        ("ME05", "Pitch Black", "Elite Trainer Box", "54.99", "−8%", 4, "etb"),
+        ("OP13", "OP-13", "Booster Box", "119.90", "−11%", 3, "box"),
+        ("RB01", "Origins", "Booster Display", "104.90", "MSRP", 5, "bun"),
+        ("ME04", "Chaos Rising", "Booster Bundle", "28.50", "−5%", 2, "bun"),
     };
     const string arrow = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg>";
 }
@@ -31,24 +31,23 @@
 
 <div class="lp" data-logo="@logo">
     <section class="lp-hero">
-        <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <nav class="lp-nav" aria-label="Holo">
-            <a class="logo" href="/about"><img src="@logo" width="34" height="34" alt="" />holo</a>
+            <a class="logo" href="/about"><i class="holo-mark" aria-hidden="true"></i>holo</a>
             <div class="links"><a href="#how-it-works">How it works</a><a href="#features">Features</a><a href="#self-hosted">Self-hosted</a></div>
             <div class="lp-acts">
                 <partial name="_ThemeToggle" />
                 @if (Model.SignedIn)
                 {
-                    <a class="btn-f foil sm" href="/">Open Holo</a>
+                    <a class="btn-f ink sm" href="/">Open Holo</a>
                 }
                 else if (Model.CanCreateAccount)
                 {
                     <a class="btn-f ghost sm lp-signin" href="/sign-in">Sign in</a>
-                    <a class="btn-f foil sm lp-create" href="/create-account">Create account</a>
+                    <a class="btn-f ink sm lp-create" href="/create-account">Create account</a>
                 }
                 else
                 {
-                    <a class="btn-f foil sm" href="/sign-in">Sign in</a>
+                    <a class="btn-f ink sm" href="/sign-in">Sign in</a>
                 }
             </div>
         </nav>
@@ -56,10 +55,10 @@
         <div class="lp-main">
             <div class="lp-copy">
                 <span class="lp-eyebrow"><i class="ping"></i>Sealed TCG monitor · Portugal &amp; Spain</span>
-                <h1 class="lp-h1" style="--i:1"><span>Catch it</span><span>before it's</span><span class="foil-text">gone.</span></h1>
+                <h1 class="lp-h1" style="--i:1"><span>Catch it</span><span>before it's</span><span>gone.</span></h1>
                 <p class="lp-lede" style="--i:2">Holo checks Portuguese and Spanish stores every few minutes for the sealed product you want, and pings your phone the moment it's in stock at your price.</p>
                 <div class="lp-cta" style="--i:3">
-                    <a class="btn-f foil" href="@cta">@ctaLabel @Html.Raw(arrow)</a>
+                    <a class="btn-f ink" href="@cta">@ctaLabel @Html.Raw(arrow)</a>
                     <a class="btn-f ghost" href="#how-it-works">How it works <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg></a>
                 </div>
                 <ul class="lp-games" style="--i:4" aria-label="Games">
@@ -71,19 +70,14 @@
             </div>
 
             <figure class="lp-art" aria-label="Example alerts and prices">
-                <div class="box-back bb1" aria-hidden="true"><span class="code">OP-13</span><b>Booster<br />Box</b></div>
-                <div class="box-back bb2" aria-hidden="true"><span class="code">RB01</span><b>Origins<br />Display</b></div>
-                <div class="box-wrap" data-tilt aria-hidden="true">
-                    <div class="box">
-                        <div class="art"></div><div class="ring"></div><span class="code">ME05</span><div class="shine"></div><div class="gloss"></div>
-                        <div class="lbl"><small>ELITE TRAINER BOX</small><b>Pitch Black</b></div>
-                    </div>
-                </div>
+                <div class="stage side-box side-one" data-box="box" data-name="OP-13" aria-hidden="true"></div>
+                <div class="stage side-box side-two" data-box="bun" data-name="Origins" aria-hidden="true"></div>
+                <div class="stage main-box" data-box="etb" data-name="Pitch Black" data-tilt aria-hidden="true"></div>
                 <div class="lp-alerts" data-alerts>
                     <div class="alert"><div class="hd"><img src="@logo" alt="" />HOLO<em>now</em></div><b>🟢 In stock at your price</b><span class="ln">Pitch Black · Elite Trainer Box · Porto TCG</span><span class="pr">€52.90<span>−12% vs MSRP</span></span></div>
                 </div>
                 <div class="lp-check" aria-hidden="true"><i class="ping"></i>Next check in <b class="num" data-count>01:41</b></div>
-                <div class="lp-tag" aria-hidden="true">−12% vs MSRP</div>
+                <div class="lp-tag" aria-hidden="true">€52.90</div>
                 <figcaption>Example alerts and prices.</figcaption>
             </figure>
         </div>
@@ -116,7 +110,7 @@
         <div class="lp-demo reveal">
             <div class="lp-panel">
                 <div class="lp-prod">
-                    <span class="mini-box" aria-hidden="true"></span>
+                    <span class="mini-box" data-box="etb" data-name="Pitch Black" aria-hidden="true"></span>
                     <div><b>Pitch Black · Elite Trainer Box</b><span><i class="dot" style="background:var(--game-pokemon)"></i> Pokémon · ME05 · MSRP <span class="num">€59.99</span></span></div>
                 </div>
                 <div class="lp-limit">
@@ -152,10 +146,10 @@
                 <h3>The whole catalogue</h3>
                 <p>Pick a game and a format and see it across every set, newest first: the cheapest price, how it compares to MSRP and how many stores have it.</p>
                 <div class="lp-cards" aria-hidden="true">
-                    @foreach (var (code, name, format, price, diff, on, c1, c2) in cards)
+                    @foreach (var (code, name, format, price, diff, on, shape) in cards)
                     {
                         <div class="lp-pc">
-                            <div class="img" style="--c1:@c1;--c2:@c2"><em>@code</em></div>
+                            <div class="img" data-box="@shape" data-name="@name"><em>@code</em></div>
                             <div class="bd">
                                 <b>@name</b><small>@format</small>
                                 <div class="pr num">€@(price)<span>@diff</span></div>
@@ -219,14 +213,14 @@
                 <p>Sign in, add what you're hunting for, and let Holo keep watch while you get on with your day.</p>
             </div>
             <div class="acts">
-                <a class="btn-f foil" href="@cta">@ctaLabel @Html.Raw(arrow)</a>
+                <a class="btn-f ink" href="@cta">@ctaLabel @Html.Raw(arrow)</a>
                 <small>Install it from the browser menu: Add to Home Screen.</small>
             </div>
         </div>
     </section>
 
     <footer class="lp-foot">
-        <span><img src="@logo" width="18" height="18" alt="" />Holo @Model.Version</span>
+        <span><i class="holo-mark" aria-hidden="true"></i>Holo @Model.Version</span>
         <span>A private bot: your data stays on your own server.</span>
     </footer>
 </div>

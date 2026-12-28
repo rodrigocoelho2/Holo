@@ -5,11 +5,10 @@
     var create = active == "create" && !first;
     var logo = Url.Content("~/img/holo.svg");
 }
-@* The foil side of the sign-in and create-account pages: brand, a headline and example alerts (a header on the phone). *@
+@* The bright side of the sign-in and create-account pages: brand, a headline and example alerts (a header on the phone). *@
 <aside class="au-side">
-    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div class="au-top">
-        <a class="logo" href="/"><img src="@logo" width="34" height="34" alt="" />holo</a>
+        <a class="logo" href="/"><i class="holo-mark" aria-hidden="true"></i>holo</a>
         <div class="au-acts">
             <a class="au-back" href="/">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
@@ -20,19 +19,19 @@
     </div>
     @if (first)
     {
-        <h2>Set up <span class="foil-text">your Holo.</span></h2>
+        <h2>Set up your Holo.</h2>
         <p>Create the first account. It becomes the admin and can add everyone else.</p>
         <div class="au-chips"><span class="chip-g"><i class="dot" style="background:var(--amber)"></i>First account · admin</span></div>
     }
     else if (create)
     {
-        <h2>Start <span class="foil-text">hunting.</span></h2>
+        <h2>Start hunting.</h2>
         <p>Pick what you want, set your price, and let Holo watch the stores.</p>
         <div class="au-chips"><span class="chip-g"><i class="dot" style="background:#4FD7A2"></i>PT &amp; ES stores</span><span class="chip-g">Push · WhatsApp · Telegram · Email</span></div>
     }
     else
     {
-        <h2>Welcome back. <span class="foil-text">See what's in stock.</span></h2>
+        <h2>Welcome back. See what's in stock.</h2>
         <p>Sign in to see what's in stock at your price, and what Holo found while you were away.</p>
         <div class="au-chips"><span class="chip-g"><i class="dot" style="background:#4FD7A2"></i>PT &amp; ES stores</span><span class="chip-g">Checks every few minutes</span></div>
     }

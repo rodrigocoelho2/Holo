@@ -1,9 +1,30 @@
-/* Holo service worker: makes the app installable and shows the push notifications. It caches nothing — prices and
-   stock are always live, and the login cookie is never touched. Registered only on HTTPS (or localhost), where
-   browsers allow it. */
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
-self.addEventListener("fetch", () => { /* network as usual */ });
+/* Holo service worker: makes the app installable, shows the push notifications, and has a page for when there is no
+   connection. Only that page and what it needs is kept — prices and stock are always live, and nothing behind the
+   login is ever stored. Registered only on HTTPS (or localhost), where browsers allow it.
+   Change VERSION when the offline page or its files change: phones then drop the old copy. */
+const VERSION = "holo-prism-1";
+const OFFLINE = "/offline.html";
+const KEPT = [OFFLINE, "/css/offline.css", "/fonts/gabarito-latin-wght-normal.woff2", "/fonts/instrument-sans-latin-400-normal.woff2"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(KEPT.map((url) => new Request(url, { cache: "reload" })))).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(caches.keys()
+    .then((names) => Promise.all(names.filter((name) => name.startsWith("holo-") && name !== VERSION).map((name) => caches.delete(name))))
+    .then(() => self.clients.claim()));
+});
+
+/* Everything goes to the network as usual; without one, a page becomes the offline page. */
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE)));
+  } else if (KEPT.includes(new URL(request.url).pathname)) {
+    event.respondWith(fetch(request).catch(() => caches.match(request, { ignoreSearch: true })));
+  }
+});
 
 /* A push from the bot: { title, body, url, tag }. Same tag = the newer one replaces the older one. */
 self.addEventListener("push", (event) => {

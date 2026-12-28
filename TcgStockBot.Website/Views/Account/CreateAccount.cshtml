@@ -87,7 +87,7 @@
                     <span>Keep me signed in on this device <small>(@Model.RememberDays days)</small></span>
                 </label>
 
-                <button class="btn-f foil" type="submit">@(Model.IsFirstAccount ? "Create admin account" : "Create account") <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+                <button class="btn-f ink" type="submit">@(Model.IsFirstAccount ? "Create admin account" : "Create account") <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
 
                 @if (Model.DiscordEnabled && !Model.IsFirstAccount)
                 {

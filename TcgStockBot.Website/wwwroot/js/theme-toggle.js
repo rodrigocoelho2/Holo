@@ -10,7 +10,7 @@
     document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
       button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
     });
-    if (meta) meta.setAttribute("content", dark ? "#0C0C0F" : "#F3F2EE");
+    if (meta) meta.setAttribute("content", dark ? "#15121C" : "#E6E7EE");
   }
 
   function flip() {

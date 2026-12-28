@@ -198,10 +198,10 @@ function closeSidebar() {
 /* ----------------------------------------------------------------- theme -- */
 
 const ACCENTS = {
-  azul: ["Holo", "#9AA9FF", "#4E5FD9"],
-  coral: ["Coral", "#F08A73", "#C94A33"],
-  lavanda: ["Lavender", "#A891F5", "#7C5CE0"],
-  oceano: ["Ocean", "#5BB4D6", "#1C7FA6"],
+  azul: ["Holo", "#A9C4FF", "#3F55B5"],
+  coral: ["Coral", "#FFB4A6", "#A8402F"],
+  lavanda: ["Lavender", "#CFBCFF", "#6A48C2"],
+  oceano: ["Ocean", "#8FE3E0", "#12697A"],
 };
 const MODES = { dark: "Dark", light: "Light", auto: "Automatic" };
 
@@ -214,6 +214,7 @@ function applyTheme() {
   const mode = theme.mode === "auto" ? (lightQuery?.matches ? "light" : "dark") : theme.mode;
   document.documentElement.setAttribute("data-accent", theme.accent);
   document.documentElement.setAttribute("data-mode", mode);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "light" ? "#E6E7EE" : "#15121C");
 }
 
 function setTheme(changes) {
@@ -229,6 +230,8 @@ lightQuery?.addEventListener?.("change", () => { if (theme.mode === "auto") appl
 
 const RENDERERS = {};                                    // filled by the view scripts: RENDERERS.radar = viewRadar …
 
+let enteringTimer = 0;
+
 function renderView(force = false) {
   if (!state.tasks || !state.stores || !state.monitor || !state.settings) return;
   const view = state.route.view;
@@ -243,6 +246,9 @@ function renderView(force = false) {
   const container = document.getElementById("view");
   const scrollers = [...container.querySelectorAll("[data-keep-scroll]")].map((element) => [element.dataset.keepScroll, element.scrollTop]);
   const renderer = RENDERERS[view] || RENDERERS[HOME];
+  const entering = state.shownRoute !== `${view}/${state.route.param}`;
+  state.shownRoute = `${view}/${state.route.param}`;
+  if (force) Prism.remember(container);
   container.dataset.view = view;
   keepFocus(container, () => container.replaceChildren(...[renderer()].flat(Infinity).filter(Boolean)));
 
@@ -250,4 +256,15 @@ function renderView(force = false) {
     const element = container.querySelector(`[data-keep-scroll="${key}"]`);
     if (element) element.scrollTop = top;
   }
+
+  if (entering) {
+    Prism.turnLight(view);
+    container.classList.remove("entering");
+    void container.offsetWidth;                            // restarts the entrance
+    container.classList.add("entering");
+    clearTimeout(enteringTimer);
+    enteringTimer = setTimeout(() => container.classList.remove("entering"), 800);
+  }
+  Prism.roll(container, entering, money);
+  if (force) requestAnimationFrame(() => Prism.travel(container));   // after navigate() has scrolled to the top
 }

@@ -1,4 +1,4 @@
-/* Holo — landing page motion: the tilting box, alerts landing beside it, the next-check countdown, the "set your price"
+/* Holo — landing page motion: the sealed boxes, alerts landing beside it, the next-check countdown, the "set your price"
    demo, the price chart and the scroll reveal. All prices and store names here are examples. */
 (function () {
   "use strict";
@@ -30,29 +30,12 @@
       '</b><span class="ln">' + a.l + "</span>" + (a.p ? '<span class="pr">' + a.p + a.s + "</span>" : "") + "</div>";
   }
 
-  /* Tilt the box with the pointer, and let it drift on its own when idle. */
+  /* The sealed boxes (js/prism.js), and the big one follows the pointer. */
+  root.querySelectorAll("[data-box]").forEach(function (place) {
+    place.append(Prism.box(place.getAttribute("data-box"), place.getAttribute("data-name"), place.getAttribute("data-name")));
+  });
   var art = root.querySelector(".lp-art");
-  var wrap = root.querySelector("[data-tilt]");
-  if (art && wrap) {
-    var shine = wrap.querySelector(".shine");
-    var idle = true, t0 = performance.now();
-    var tilt = function (rx, ry) {
-      wrap.style.transform = "rotateX(" + rx + "deg) rotateY(" + ry + "deg)";
-      if (shine) shine.style.setProperty("--a", (200 + ry * 6 + rx * 3) + "deg");
-    };
-    art.addEventListener("pointermove", function (e) {
-      if (e.pointerType === "touch") return;
-      idle = false;
-      var r = art.getBoundingClientRect();
-      tilt(-((e.clientY - r.top) / r.height - 0.5) * 18, ((e.clientX - r.left) / r.width - 0.5) * 22);
-    });
-    art.addEventListener("pointerleave", function () { idle = true; t0 = performance.now(); });
-    if (still) tilt(-2, -8);
-    else (function drift(now) {
-      if (idle) { var k = (now - t0) / 1000; tilt(Math.sin(k * 0.7) * 6 - 2, Math.cos(k * 0.5) * 10 - 8); }
-      requestAnimationFrame(drift);
-    })(performance.now());
-  }
+  if (art) Prism.tilt(art, "[data-tilt] .bx");
 
   /* Alerts land one after another (the newest on top). */
   var stack = root.querySelector("[data-alerts]");

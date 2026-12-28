@@ -1,0 +1,24 @@
+/* Holo — the page shown without a connection. It stands alone: the service worker keeps it with its two fonts (sw.js). */
+
+@font-face { font-family: "Gabarito"; font-weight: 400 900; font-display: swap; src: url("../fonts/gabarito-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-weight: 400; font-display: swap; src: url("../fonts/instrument-sans-latin-400-normal.woff2") format("woff2"); }
+
+:root { color-scheme: dark; --bg: #15121C; --text: #F7F4F9; --text-2: #BDB5C9; --ray: 0.44; }
+@media (prefers-color-scheme: light) {
+  :root { color-scheme: light; --bg: #E6E7EE; --text: #1A1623; --text-2: #544D62; --ray: 0.46; }
+}
+html { background: var(--bg); }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; overflow: hidden; color: var(--text); font: 400 16px/1.5 "Instrument Sans", system-ui, sans-serif; }
+.sky { position: fixed; inset: 0; z-index: -1; opacity: var(--ray); background: conic-gradient(from 136deg at 20% -8%, transparent 0deg, #FFCF6B 9deg, #FF9D7A 23deg, #FF8FC0 37deg, #B69CFF 51deg, #7CC4FF 65deg, #7DF0C0 79deg, transparent 88deg);
+  -webkit-mask-image: linear-gradient(#000, transparent 70%); mask-image: linear-gradient(#000, transparent 70%); }
+main { max-width: 340px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+h1 { margin: 0; font: 800 32px/1.05 "Gabarito", sans-serif; letter-spacing: -0.015em; }
+p { margin: 0; color: var(--text-2); }
+a { display: inline-flex; align-items: center; min-height: 48px; margin-top: 8px; padding: 0 26px; border-radius: 24px; background: var(--text); color: var(--bg); font-weight: 600; text-decoration: none; }
+a:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 2px; }
+.stage { perspective: 900px; width: 220px; height: 200px; display: grid; place-items: center; }
+.bx { position: relative; display: block; width: 130px; height: 125px; transform-style: preserve-3d; transform: rotateX(4deg) rotateY(-24deg); }
+.bx i { position: absolute; }
+.fr { inset: 0; border-radius: 3px; background: linear-gradient(155deg, #7F8FD6, #36408F); transform: translateZ(26px); }
+.sd { top: 0; bottom: 0; right: -26px; width: 52px; background: #262E69; transform: rotateY(90deg); }
+.tp { left: 0; right: 0; top: -26px; height: 52px; background: #7F8FD6; transform: rotateX(90deg); }
