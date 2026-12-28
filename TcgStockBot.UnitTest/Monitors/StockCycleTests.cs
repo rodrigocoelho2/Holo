@@ -182,12 +182,12 @@ public sealed class StockCycleTests : IDisposable
         await SetUpAsync(1, Wish("tin", 100m, "tin"));
         var listings = new List<StoreListing> { new("S1", "Pokémon Mega Zygarde ex Tin", new Uri("https://s1.example/first"), 30m, true) };
         _stores.Answer = (_, _) => Results([.. listings]);
-        _pages.Html = static url => $"<h1>Pokemon Mega {url.Segments[^1]} ex Tin</h1>";
+        _pages.Html = static url => $"<h1>Pokemon Mega {url.Segments[^1].Replace('-', ' ')}</h1>";
         var service = Get<IStockCheckService>();
         Assert.Single(await service.RunCycleAsync(CancellationToken.None));
 
         File.Delete(Path.Combine(_directory, "alert-rules.json"));
-        listings.AddRange(Enumerable.Range(0, 50).Select(static index => new StoreListing("S1", "Pokemon Mega...", new Uri($"https://s1.example/{Name(index)}"), 30m, true)));
+        listings.AddRange(Enumerable.Range(0, 50).Select(static index => new StoreListing("S1", "Pokemon Mega...", new Uri($"https://s1.example/{Name(index)}-ex-tin"), 30m, true)));
         Assert.Empty(await service.RunCycleAsync(CancellationToken.None));   // reads 40 pages
         Assert.Empty(await service.RunCycleAsync(CancellationToken.None));   // reads the other 10
         Assert.Equal(50, _pages.Requests);
