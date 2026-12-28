@@ -293,3 +293,26 @@ details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
   .ray { animation: none; }
   .fan { transition: none; }
 }
+
+/* ---------- Phone edges: the same in all the apps ----------
+   --edge-top: where the first row starts, 8px under the clock and the Dynamic Island.
+   --edge-bottom: what stays under the tab bar, 12px, or just over the home indicator (20px on an iPhone).
+   --tab-row: the height of the tab bar, without what is under it. */
+:root { --edge-top: calc(env(safe-area-inset-top, 0px) + 8px); --edge-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 14px)); --tab-row: 66px; }
+/* iOS 26 gives an installed app a screen without the status bar's height while the page is shorter than the screen, and
+   everything fixed to the bottom sits that much too high (WebKit 301108): the page is always as tall as the screen. */
+@media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); } }
+@media (max-width: 1100px) {
+  .mobile-bar { min-height: calc(var(--edge-top) + 56px); padding-top: var(--edge-top); padding-bottom: 8px; }
+  .sidebar { padding-top: calc(var(--edge-top) + 12px); padding-bottom: calc(var(--edge-bottom) + 8px); }
+}
+@media (max-width: 760px) {
+  .tabbar { bottom: var(--edge-bottom); height: var(--tab-row); }
+  .tabbar a { min-height: 0; }
+  .view { padding-bottom: calc(var(--edge-bottom) + var(--tab-row) + 32px); }
+  .toasts { bottom: calc(var(--edge-bottom) + var(--tab-row) + 12px); }
+  .drawer-head { padding-top: calc(var(--edge-top) + 8px); }
+  .drawer-foot { padding-bottom: calc(var(--edge-bottom) + 4px); }
+  .modal-backdrop { padding-top: var(--edge-top); padding-bottom: var(--edge-bottom); }
+  .modal { max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom)); }
+}

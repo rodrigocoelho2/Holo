@@ -357,3 +357,8 @@
 /* The keyboard always shows where it is. */
 .lp button:focus-visible, .lp input:focus-visible, .lp a:focus-visible, .au a:focus-visible, .au-check input:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 2px; }
 :root[data-mode="light"] :is(.lp, .au) :is(a, button, input[type="checkbox"], input[type="range"]):focus-visible { outline-color: #2563C9; }
+
+/* ---------- Phone edges: the same first row as the app ---------- */
+@media (max-width: 900px) {
+  .lp-hero, .au-side { padding-top: calc(env(safe-area-inset-top, 0px) + 8px); }
+}
