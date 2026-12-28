@@ -146,8 +146,8 @@
 
 ## Screenshots
 
-The welcome pages show the current design. The pictures of the pages behind the sign-in are from the previous one, with example data;
-they work the same way, and new ones are on the way.
+Taken from a running Holo on 28 December 2026: the stores, prices and photos are the ones it showed that morning (the photos come from the
+stores). The welcome pages use example alerts and prices.
 
 ### Shopping
 <img src="docs/images/shop.png" alt="Phone: Products, a product page, Deals and Releases">
@@ -155,10 +155,13 @@ they work the same way, and new ones are on the way.
 ### The bot
 <img src="docs/images/bot.png" alt="Phone: Watching, a watched product, Alerts and Stores">
 
+### Telling it what you want
+<img src="docs/images/decide.png" alt="Phone: Watch a product, You decide, Why it shows and Tell me at">
+
 ### On the computer
 <table>
 <tr>
-<td width="50%"><b>Product page</b><br><img src="docs/images/desktop-product.png" alt="Product page: cheapest in stock, every store from cheapest to dearest, MSRP and the price chart"></td>
+<td width="50%"><b>Product page</b><br><img src="docs/images/desktop-product.png" alt="Product page: the best price now, the MSRP and every store from cheapest to dearest"></td>
 <td width="50%"><b>Deals</b><br><img src="docs/images/desktop-deals.png" alt="Deals: new offers, offers at your price, latest moves and stores"></td>
 </tr>
 <tr>
@@ -166,12 +169,16 @@ they work the same way, and new ones are on the way.
 <td width="50%"><b>Watched product</b><br><img src="docs/images/desktop-watched.png" alt="Watched product: rules and what each store found, with the reason for each result"></td>
 </tr>
 <tr>
+<td width="50%"><b>Watch a product</b><br><img src="docs/images/desktop-watch.png" alt="Watch a product, second step: what the stores have now, and the price and stores to watch"></td>
+<td width="50%"><b>You decide</b><br><img src="docs/images/desktop-decide.png" alt="You decide: results the bot is not sure about, each with its reason and two answers"></td>
+</tr>
+<tr>
 <td width="50%"><b>Alerts</b><br><img src="docs/images/desktop-alerts.png" alt="Alerts: the last 14 days and the list by day"></td>
 <td width="50%"><b>Stores</b><br><img src="docs/images/desktop-stores.png" alt="Stores: answering, slow and failing stores, and when stores restock"></td>
 </tr>
 <tr>
-<td width="50%"><b>Releases</b><br><img src="docs/images/desktop-releases.png" alt="Releases: pre-orders open, coming up and already out"></td>
-<td width="50%"><b>Settings</b><br><img src="docs/images/desktop-settings.png" alt="Settings: theme, checks, alert channels, daily summary and account"></td>
+<td width="50%"><b>Releases</b><br><img src="docs/images/desktop-releases.png" alt="Releases: sets already out, with what the stores have of each one"></td>
+<td width="50%"><b>Settings</b><br><img src="docs/images/desktop-settings.png" alt="Settings: theme, mode and how often the bot checks"></td>
 </tr>
 </table>
 
