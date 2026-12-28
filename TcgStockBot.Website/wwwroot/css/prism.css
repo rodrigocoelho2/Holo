@@ -60,6 +60,8 @@ body { position: relative; background: transparent; }
 .art.has-box .bx { font-size: min(6.4cqw, 6.2cqh); }
 .art.thumb .bx b, .art.mini .bx b, .art.card .bx b { display: none; }
 .art.has-photo { border-radius: 18px; }
+.art.hero img, .art.card img { padding: min(10%, 20px); }
+.ficha-art .art.hero img { padding: min(10%, 34px); }
 .art.has-photo img { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .ficha-art { perspective: 900px; touch-action: pan-y; }
 .ficha-art .art.has-photo { transform: rotateX(calc(var(--tx, 0) * 0.35deg)) rotateY(calc(var(--ty, 0) * 0.3deg)); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -190,7 +192,7 @@ details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
 .catalog-card:active { transform: scale(0.965); }
 .catalog-art { display: flex; flex: 0 0 122px; padding: 10px 0 10px 10px; }
 .catalog-art .art.hero { flex: 1; height: auto; min-height: 112px; border-radius: 18px; }
-.catalog-art .art img { position: absolute; inset: 0; padding: 9%; }
+.catalog-art .art img { padding: 9%; }
 .catalog-body { flex: 1; min-width: 0; padding: 14px 16px 14px 14px; gap: 8px; justify-content: space-between; }
 .catalog-title { font: 700 18px/1.12 var(--font-display); }
 .catalog-price .price-l { font-size: 21px; font-weight: 700; }
@@ -270,6 +272,7 @@ details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
   .catalog-art { flex-basis: 112px; }
   .ficha-aside .ficha-art .art.hero { height: 262px; }
   .product-photo .art.has-box { margin: 0 auto; }
+  .ficha-art .art.hero img { padding: 24px; }
   .ficha-layout { gap: 16px; }
   .ficha-aside { display: contents; }
   .ficha-art { flex: 1 1 100%; }

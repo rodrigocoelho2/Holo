@@ -2,7 +2,7 @@
    connection. Only that page and what it needs is kept — prices and stock are always live, and nothing behind the
    login is ever stored. Registered only on HTTPS (or localhost), where browsers allow it.
    Change VERSION when the offline page or its files change: phones then drop the old copy. */
-const VERSION = "holo-prism-1";
+const VERSION = "holo-prism-2";
 const OFFLINE = "/offline.html";
 const KEPT = [OFFLINE, "/css/offline.css", "/fonts/gabarito-latin-wght-normal.woff2", "/fonts/instrument-sans-latin-400-normal.woff2"];
 

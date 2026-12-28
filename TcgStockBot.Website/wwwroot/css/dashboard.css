@@ -584,7 +584,8 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
   color: var(--game, var(--game-pokemon));
   flex: none;
 }
-.art img { width: 100%; height: 100%; object-fit: contain; padding: 10%; }
+/* The photo is laid over its frame, so its own size never stretches the frame or gets cut by it. */
+.art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 10%; }
 .art.has-photo { background: color-mix(in srgb, var(--game, var(--game-pokemon)) 7%, #fff 92%); }
 :root[data-mode="dark"] .art.has-photo { background: color-mix(in srgb, var(--game, var(--game-pokemon)) 6%, #f4f5f8 90%); }
 .art.hero { width: 100%; height: 200px; }
@@ -1918,7 +1919,6 @@ body { font-size: 15px; }
   .catalog-art { flex: 0 0 112px; }
   .catalog-art { display: flex; }
   .catalog-art .art.hero { height: auto; flex: 1; min-height: 128px; }
-  .catalog-art .art img { position: absolute; inset: 0; padding: 12%; }
   .set-code-badge, .set-badge { top: 8px; left: 8px; right: auto; font-size: 10px; padding: 3px 6px; }
   .set-badge { top: auto; bottom: 8px; }
   .catalog-body { padding: 12px 14px; gap: 8px; }
