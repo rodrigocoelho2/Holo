@@ -24,9 +24,10 @@ const Prism = (() => {
   wake();
 
   /** Where the light comes from on each page: left (vw), top (px) and turn (deg). It travels when the page changes. */
-  const LIGHTS = { products: [14, -60, -34], product: [50, 150, 180], watched: [50, 150, 180], radar: [-6, 240, -78], watch: [50, -150, 0], decide: [50, -150, 0], stores: [-6, 240, -78], settings: [14, -60, -34] };
+  const LIGHTS = { products: [14, -60, -34], product: [50, 270, 180], watched: [50, 240, 180], radar: [-6, 240, -78], watch: [50, -150, 0], decide: [50, -150, 0], stores: [-6, 240, -78], settings: [14, -60, -34] };
   function turnLight(view) {
-    const [x, y, turn] = LIGHTS[view] || [96, -80, 30];
+    let [x, y, turn] = LIGHTS[view] || [96, -80, 30];
+    if (turn === 180 && window.innerWidth > 1100) x = 33;     // behind the box, which sits on the left on a wide screen
     root.style.setProperty("--fan-x", `${x}vw`);
     root.style.setProperty("--fan-y", `${y}px`);
     root.style.setProperty("--fan-turn", `${turn}deg`);

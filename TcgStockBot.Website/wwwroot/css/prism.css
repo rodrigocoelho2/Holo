@@ -86,10 +86,19 @@ body { position: relative; background: transparent; }
 .icon-btn { width: 44px; height: 44px; border-radius: 50%; }
 .select-pill, .select-pill select, .search-field, .search-field input, input:not([type="checkbox"], [type="radio"], [type="range"]), select { min-height: 44px; }
 .btn, .btn.small, .stores-table .btn, .menu-item, .game-tab, .chips .chip, .chips.small .chip, .chip.small-chip, .pick-chip, .back-link, summary { min-height: 44px; }
-.pick-chip { border-radius: 22px; }
+.pick-chip { border-radius: 22px; min-width: 44px; }
+.table .btn.small, .price-row .btn.small { min-height: 44px; border-radius: 22px; }
+summary, .ficha-details summary, .store-toggles .chip, .price-store-meta .text-link, .ficha-rule a { min-height: 44px; }
+.price-store-meta .text-link { display: inline-flex; align-items: center; padding: 0 6px; margin: -9px -6px; }
+details:not(.menu) > summary:not(.btn) { display: flex; align-items: center; gap: 8px; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+.why > summary::after, .hidden-block > summary::after, .release-past > summary::after { content: ""; width: 7px; height: 7px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.2s; }
+details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
+.compare-legend button, .kw-input { min-height: 44px; }
 .text-link, .avatar-initial, .offer-line-title, .result-title { position: relative; }
 .text-link::after, .avatar-initial::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
 .view:focus, .view:focus-visible { box-shadow: none; }
+:is(.btn, .chip, .catalog-card, .format-tile, .feature, .game-card, .nav a, .tabbar a, .icon-btn):focus-visible { outline: none; box-shadow: var(--focus); }
 
 /* ------------------------------------------------------------- the frame -- */
 
@@ -103,9 +112,11 @@ body { position: relative; background: transparent; }
 .nav-count { font-weight: 700; background: var(--surface-2); }
 .nav-section { margin: 16px 14px 4px; font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--text-2); }
 .bot-card { border: 0; border-radius: 22px; }
+.bot-next, .bot-last { display: block; }
 .bot-card .btn { background: var(--surface-2); border-color: transparent; }
 .mobile-title { font: 800 22px/1.1 var(--font-display); }
 
+.view > .page-title { flex: none; }
 .page-title h1, .page-title h2 { font: 800 40px/1.05 var(--font-display); letter-spacing: -0.015em; text-wrap: balance; }
 .section-head h2, .section-title h2, .side-card-head h2, .section-card h2, .price-card-head h2 { font-weight: 700; }
 
@@ -192,6 +203,18 @@ body { position: relative; background: transparent; }
 .price-row.best { background: none; }
 .price-rows .price-row.best .price-value { font-weight: 800; }
 
+/* the store list drops its bars when its card is narrow, so the button always fits */
+.price-card { container-type: inline-size; }
+.price-store-meta { flex-wrap: wrap; gap: 2px 10px; }
+.price-store-meta > .listing-title { flex: 1 1 100%; }
+@container (max-width: 800px) {
+  .price-head > :nth-child(3) { display: none; }
+  .price-row > .price-bar { display: none; }
+}
+@container (min-width: 560px) and (max-width: 800px) {
+  .price-head, .price-row { grid-template-columns: 24px minmax(0, 1fr) 104px 118px 100px; }
+}
+
 /* ------------------------------------------------- dialogs and drawers -- */
 
 .drawer { background: var(--surface); border-color: transparent; }
@@ -213,6 +236,9 @@ body { position: relative; background: transparent; }
   .status-chip { min-height: 44px; border-radius: 22px; border-color: transparent; font-weight: 600; }
   .home-top { grid-template-columns: 1fr; }
 }
+@media (min-width: 761px) {
+  .kpis, .health-tiles, .theme-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 760px) {
   .page-title h1 { font-size: 32px; }
   .page-title h2 { font-size: 25px; }
@@ -232,7 +258,12 @@ body { position: relative; background: transparent; }
   .catalog-grid { gap: 10px; grid-template-columns: 1fr; }
   .catalog-art { flex-basis: 112px; }
   .ficha-aside .ficha-art .art.hero { height: 262px; }
-  .ficha-layout { gap: 18px; }
+  .product-photo .art.has-box { margin: 0 auto; }
+  .ficha-layout { gap: 16px; }
+  .ficha-aside { display: contents; }
+  .ficha-art { flex: 1 1 100%; }
+  .ficha-main { order: 1; flex-basis: 100%; }
+  .ficha-aside .facts { order: 2; flex: 1 1 100%; }
 
   .tabbar {
     left: 12px; right: 12px; bottom: max(10px, calc(env(safe-area-inset-bottom) - 10px)); padding: 6px;
