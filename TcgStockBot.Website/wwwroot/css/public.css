@@ -322,7 +322,7 @@
 .au-in .password-toggle[aria-pressed="true"] { color: var(--text); }
 .au-field small { font-weight: 500; color: var(--text-3); font-size: 12.5px; }
 .au-field small code { font-family: var(--font-code); font-size: 12px; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); color: var(--text-2); }
-.au-check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); cursor: pointer; }
+.au-check { min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); cursor: pointer; }
 .au-check input { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
 .au-check small { color: var(--text-3); }
 .au-form .btn-f.ink { padding: 16px; font-size: 16px; border-radius: 28px; width: 100%; }

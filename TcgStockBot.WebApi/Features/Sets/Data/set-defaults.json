@@ -132,5 +132,5 @@
   { "id": "mtg-fra", "name": "Reality Fracture", "game": "Magic", "releaseDate": "2026-10-02" },
   { "id": "mtg-trk", "name": "Star Trek", "game": "Magic", "code": "TRK", "releaseDate": "2026-11-13" },
 
-  { "id": "cp-wnc", "name": "Welcome to Night City", "game": "Cyberpunk", "aliases": ["night city"] }
+  { "id": "cp-wnc", "name": "Welcome to Night City", "game": "Cyberpunk", "aliases": ["night city"], "products": ["embracing power", "the heist"] }
 ]

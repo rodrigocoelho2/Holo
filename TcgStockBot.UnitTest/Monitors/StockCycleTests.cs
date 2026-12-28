@@ -152,7 +152,7 @@ public sealed class StockCycleTests : IDisposable
     public async Task CutTitle_WhosePageDoesNotAnswer_NeverAlerts()
     {
         await SetUpAsync(1, Wish("box", 125m, "booster-display", "half-display"));
-        _pages.Html = null;
+        _pages.Html = static _ => null;
         _stores.Answer = static (store, _) => Results(new StoreListing(store, "Pokemon ME Phantasmal...", new Uri("https://s1.example/20074-18-boosters-196214126213.html"), 120m, true));
 
         Assert.Empty(await Get<IStockCheckService>().RunCycleAsync(CancellationToken.None));
@@ -173,6 +173,27 @@ public sealed class StockCycleTests : IDisposable
 
         titles.Add("Perfect Order Elite Trainer Box");
         Assert.Equal("set:pkm-me03|etb|", Assert.Single(await service.RunCycleAsync(CancellationToken.None)).ProductKey);
+    }
+
+    [Fact]
+    public async Task ChangedRules_WithMorePagesThanACheckReads_StayQuietUntilTheLastOne()
+    {
+        static string Name(int index) => $"{(char)('a' + (index / 26))}{(char)('a' + (index % 26))}dino";
+        await SetUpAsync(1, Wish("tin", 100m, "tin"));
+        var listings = new List<StoreListing> { new("S1", "Pokémon Mega Zygarde ex Tin", new Uri("https://s1.example/first"), 30m, true) };
+        _stores.Answer = (_, _) => Results([.. listings]);
+        _pages.Html = static url => $"<h1>Pokemon Mega {url.Segments[^1]} ex Tin</h1>";
+        var service = Get<IStockCheckService>();
+        Assert.Single(await service.RunCycleAsync(CancellationToken.None));
+
+        File.Delete(Path.Combine(_directory, "alert-rules.json"));
+        listings.AddRange(Enumerable.Range(0, 50).Select(static index => new StoreListing("S1", "Pokemon Mega...", new Uri($"https://s1.example/{Name(index)}"), 30m, true)));
+        Assert.Empty(await service.RunCycleAsync(CancellationToken.None));   // reads 40 pages
+        Assert.Empty(await service.RunCycleAsync(CancellationToken.None));   // reads the other 10
+        Assert.Equal(50, _pages.Requests);
+
+        listings.Add(new StoreListing("S1", "Pokémon Mega Greninja ex Tin", new Uri("https://s1.example/new"), 30m, true));
+        Assert.Single(await service.RunCycleAsync(CancellationToken.None));
     }
 
     [Fact]
@@ -207,7 +228,7 @@ public sealed class StockCycleTests : IDisposable
     /// <summary>Product pages: always the same one, or a refusal.</summary>
     private sealed class FakePages : HttpMessageHandler, IHttpClientFactory
     {
-        public string? Html { get; set; } = "<title>18 boosters</title><h1>Pokemon ME Phantasmal Flames (18) Booster Box</h1>";
+        public Func<Uri, string?> Html { get; set; } = static _ => "<title>18 boosters</title><h1>Pokemon ME Phantasmal Flames (18) Booster Box</h1>";
 
         public int Requests { get; private set; }
 
@@ -216,9 +237,9 @@ public sealed class StockCycleTests : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests++;
-            return System.Threading.Tasks.Task.FromResult(Html is null
-                ? new HttpResponseMessage(HttpStatusCode.Forbidden)
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Html) });
+            return System.Threading.Tasks.Task.FromResult(Html(request.RequestUri!) is { } html
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(html) }
+                : new HttpResponseMessage(HttpStatusCode.Forbidden));
         }
     }
 

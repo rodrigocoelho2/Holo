@@ -94,7 +94,8 @@ details:not(.menu) > summary:not(.btn) { display: flex; align-items: center; gap
 details > summary::-webkit-details-marker { display: none; }
 .why > summary::after, .hidden-block > summary::after, .release-past > summary::after { content: ""; width: 7px; height: 7px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.2s; }
 details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
-.compare-legend button, .kw-input { min-height: 44px; }
+.compare-legend button, .kw input.kw-input, input.kw-input:not([type="checkbox"]) { min-height: 44px; }
+.seg button { min-width: 44px; }
 .text-link, .avatar-initial, .offer-line-title, .result-title { position: relative; }
 .text-link::after, .avatar-initial::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
 .view:focus, .view:focus-visible { box-shadow: none; }
@@ -104,7 +105,7 @@ details[open] > summary::after { transform: translateY(3px) rotate(225deg); }
 .ficha-rule a, .ficha-best-label a { position: relative; }
 .ficha-best-label a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
 @media (pointer: coarse) {
-  .offer-line-title, .offer-line-set, .result-title, .pick-title, .watch-card-title { display: flex; align-items: center; min-height: 44px; }
+  .offer-line-title, .offer-line-set, .result-title, .pick-title, .watch-card .watch-card-title, .watch-card h3 a { display: flex; align-items: center; min-height: 44px; }
   .kw-input { min-height: 44px; }
   a.sq { width: 44px; height: 44px; border-radius: 12px; }
 }

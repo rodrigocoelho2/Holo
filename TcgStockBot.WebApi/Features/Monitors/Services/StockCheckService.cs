@@ -227,7 +227,9 @@ internal sealed class StockCheckService(
         check.Matches = matches.Count;
         var rulesChanged = await alertService.RulesChangedAsync(store.Name);
         check.NewAlerts = await AlertAsync(matches, completedSearches, quiet, rulesChanged, cancellationToken);
-        if (check.Healthy == true)
+
+        // With pages still to read, some offers it already had only match in the next check: those are no news either.
+        if (check.Healthy == true && check.PagesRead < PagesInACycle)
         {
             await alertService.RulesAppliedAsync(store.Name);
         }

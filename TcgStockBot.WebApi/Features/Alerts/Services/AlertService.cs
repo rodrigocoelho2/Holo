@@ -19,7 +19,7 @@ internal sealed class AlertService(IAlertRepository alertRepository, TimeProvide
     /// The version of the matching rules. Raise it when a change makes listings match that didn't before: each store then has
     /// one check in which they are remembered without an alert.
     /// </summary>
-    private const int MatchingRules = 2;
+    private const int MatchingRules = 3;
 
     /// <summary>A drop alerts only when it is at least this share of the last alerted price…</summary>
     private const decimal MinimumDropPercent = 0.01m;
